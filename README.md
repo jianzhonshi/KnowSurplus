@@ -1,757 +1,198 @@
-# 记账本（ArkTS）
+# 知余 · KnowSurplus
 
-### 一、 简介
+**每笔有数，生活有余。**
 
-本项目示例展示了如何使用关系型数据库（ArkTS）实现账目管理功能，包含了分析统计功能。：
+知余是一款面向个人日常消费管理的 HarmonyOS 记账应用，也是《Linux 与鸿蒙操作系统》课程期末项目。在基础收支记录与图表统计之上，项目计划加入 AI 语音记账、消费分析助手、周期账单管理和未来支出预测，让用户能够记录消费、理解消费，并提前了解接下来的支出。
 
-#### 记账页面
-![image](screenshots/device/记账页面.gif)
+本项目基于 [Yang Kunlong 的 HarmonyAccounting](https://github.com/yang-kun-long/HarmonyAccounting) 进行二次开发，保留原项目的提交历史、版权声明与 MIT 许可证。
 
-#### 统计页面
-![image](screenshots/device/统计页面.gif)
+> **当前进度：基础项目已导入，正在规划扩展功能。** 下文的基础功能来自原项目；AI 助手、周期账单和支出预测尚未实现。当前应用名称、包名和界面仍沿用原项目配置。功能状态以源码和实际运行结果为准，当前尚未完成本仓库的编译与设备运行验证。
 
-### 二、 环境搭建
-#### 软件要求
-- DevEco Studio版本：DevEco Studio NEXT Developer Beta1及以上。
-- HarmonyOS SDK版本：HarmonyOS NEXT Developer Beta1 SDK及以上。
+## 功能状态
 
-#### 硬件要求
-- 设备类型：华为手机。
-- HarmonyOS系统：HarmonyOS NEXT Developer Beta1及以上。
+| 模块 | 功能 | 当前状态 |
+| --- | --- | --- |
+| 基础记账 | 新增、修改收支记录，选择预设分类和记账日期 | 已有实现，继承自原项目 |
+| 账目管理 | 账目列表、勾选批量删除、按金额精确查询 | 已有实现，继承自原项目 |
+| 本地存储 | 使用关系型数据库 RDB 保存账目 | 已有实现，继承自原项目 |
+| 图表统计 | 月度分类支出饼图、年度各月收支柱状图、切换统计月份 | 已有实现，继承自原项目 |
+| 多语言 | 跟随系统语言显示中文或英文 | 已有实现，继承自原项目 |
+| AI 语音记账 | 语音转文字、提取账目信息、确认后入账 | 计划开发 |
+| AI 消费分析 | 自然语言查询、消费总结、趋势分析与节省建议 | 计划开发 |
+| 周期账单 | 每月固定支出计划、到期待确认账单、重复生成校验 | 计划开发 |
+| 支出预测 | 结合历史流水和固定支出估算未来三个月支出 | 计划开发 |
 
-#### 开发环境搭建
-1. 安装DevEco Studio，详情请参考[下载](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/ide-software-download-V5)和[安装软件](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/ide-software-install-V5)。
-2. 设置DevEco Studio开发环境，DevEco Studio开发环境需要依赖于网络环境，需要连接上网络才能确保工具的正常使用，详情请参考配置[开发环境](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/ide-environment-config-V5)。
-3. 开发者可以参考以下链接，完成设备调试的相关配置：
-   - [使用真机进行调试](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/ide-debug-device-V5)
-   - [使用模拟器进行调试](https://developer.huawei.com/consumer/cn/doc/HiCar-Guides/get-device-0000001135423484)
-4. 第三方库的安装：进入项目目录，打开命令行，输入以下命令：
+## 核心扩展计划
 
-    `ohpm install @mcui/mccharts`
+### 1. AI 语音记账
 
-### 三、 代码结构
+通过应用内的 AI 助手，以语音或文字描述消费，由助手提取结构化账目信息。
 
-``` plaintext
-├──entry/src/main/ets               // 代码区
-│ ├──common
-│ │ ├──constants
-│ │ │  └──CommonConstants.ets     // 公共常量
-│ │ ├──database
-│ │ │ ├──tables
-│ │ │ │  └──AccountTable.ets     // 账目数据表
-│ │ │  └──Rdb.ets                 // RDB数据库
-│ │ └──utils                      // 日志类
-│ │     └──Logger.ets
-│ ├──entryability
-│ │  └──EntryAbility.ets           // 程序入口类
-│ ├──pages
-│ │  └──MainPage.ets               // 应用首页
-│ ├──view
-│ │  └──DialogComponent.ets        // 自定义弹窗
-│ └──viewmodel
-│     ├──AccountData.ets            // 账目类接口
-│     ├──AccountItem.ets            // 账目资源类接口
-│     ├──AccountList.ets            // 账目类型model
-│     ├──ConstantsInterface.ets     // 公共常量类接口
-│     └──MonthData.ets              // 月数据类接口
-└──entry/src/main/resources         // 资源文件夹
+**目标交互示例：**
+
+> “今天中午吃饭花了十八块五，昨天买书花了四十二元。”
+
+助手生成两张待确认账目卡片，分别展示金额、收入或支出类型、分类、日期和备注。用户可以修改识别结果，确认后才写入数据库；遇到金额、日期等关键信息不明确的输入时，提示用户补充。
+
+计划流程：
+
+```text
+语音输入 → 语音转文字 → AI 提取账目信息 → 用户确认或修改 → 保存账目
+文字输入 ────────────→ AI 提取账目信息 → 用户确认或修改 → 保存账目
 ```
 
-### 四、 代码实现
-#### 创建数据库
+首期目标包括单笔与多笔消费解析，以及“今天”“昨天”等相对日期的处理。语音能力需要先在实际设备或模拟器上验证；文字输入作为独立入口保留。
 
-1. 导入数据库模块并获取一个RdbStore来操作关系型数据库
+### 2. AI 消费分析助手
 
-```typescript
-// Rdb.ets
-// 导入关系型数据库模块
-import { relationalStore } from '@kit.ArkData';
-...
+围绕用户自己的流水进行问答，例如：
 
-export default class Rdb {
-  ...
-  getRdbStore(callback: Function = () => {
-  }) {
-    // 如果已经获取到RdbStore则不做操作
-    if (!callback || typeof callback === 'undefined' || callback === undefined) {
-      Logger.info(CommonConstants.RDB_TAG, 'getRdbStore() has no callback!');
-      return;
-    }
-    if (this.rdbStore !== null) {
-      Logger.info(CommonConstants.RDB_TAG, 'The rdbStore exists.');
-      callback();
-      return
-    }
+- “这个月在哪一类上花钱最多？”
+- “最近三个月的餐饮支出有什么变化？”
+- “帮我查一下上个月超过一百元的消费。”
+- “根据最近的消费，给我一些节省开支的建议。”
 
-    // 应用上下文，本Codelab使用API9 Stage模型的Context
-    let context: Context = getContext(this) as Context;
-    relationalStore.getRdbStore(context, CommonConstants.STORE_CONFIG, (err, rdb) => {
-      if (err) {
-        Logger.error(CommonConstants.RDB_TAG, `gerRdbStore() failed, err: ${err}`);
-        return;
-      }
-      this.rdbStore = rdb;
+计划由程序查询本地账目并计算总额、占比和变化，AI 负责理解问题与生成解释。回答同时展示统计范围和相关账目入口，方便核对数字。没有符合条件的数据时明确提示，不生成虚构的消费记录。
 
-      // 获取到RdbStore后，需使用executeSql接口初始化数据库表结构和相关数据
-      this.rdbStore.executeSql(this.sqlCreateTable);
-      Logger.info(CommonConstants.RDB_TAG, 'getRdbStore() finished.');
-      callback();
-    });
-  ...
-}
+### 3. 周期账单与固定支出管理
+
+管理视频会员、网费和每月固定购买项目等重复支出。
+
+- 设置名称、金额、分类、每月发生日期和生效时间。
+- 支持修改、暂停和取消周期计划。
+- 到期生成待确认账单，确认后转为实际支出。
+- 区分计划支出与实际支出，避免未发生的费用提前计入流水。
+- 通过周期计划与所属月份校验，避免重复生成或重复入账。
+- 对每月 29、30、31 日等日期约定月末处理规则。
+
+首期计划在打开应用时检查到期项目并补生成遗漏账单。此功能用于记账管理，不涉及实际支付或自动扣款。
+
+### 4. 未来支出预测
+
+结合历史流水与仍然有效的周期计划，估算未来三个月的月度支出。
+
+初版采用可解释的统计方法：
+
+```text
+某月预计支出 = 该月有效固定支出 + 根据历史非固定支出估算的金额
 ```
 
+计划使用最近若干完整月份的非固定支出均值作为初始估算，并展示使用的数据范围、固定支出与非固定支出的组成。历史中已关联周期账单的费用需剔除，避免重复计算；一次性大额消费计划支持单独标记。
 
-2. 创建一张存储账目信息的表,记录账目的时间、金额、账目类型和具体类别等。
-- id : 自增主键
-- accountType :账目类型，值为0对应支出，值为1对应收入
-- amount ：账目金额
-- typeText ：账目具体类别
-- time：账目时间
+历史不足时提示数据不足；修改周期计划后可重新计算。预测结果用于个人消费规划，是基于历史数据和当前计划的估算，不代表未来实际发生金额。
 
-3. 创建该表的SQL语句为：
+## 技术方案
 
-```xsdregexp
-CREATE TABLE IF NOT EXISTS accountTable(
-    id INTEGER PRIMARY KEY AUTOINCREMENT, 
-    accountType INTEGER, 
-    typeText TEXT, 
-    amount INTEGER,
-    time TEXT
-)
+| 层次 | 当前实现或计划 |
+| --- | --- |
+| 应用界面 | ArkTS、ArkUI，现有记账页和统计页 |
+| 数据持久化 | 鸿蒙关系型数据库 RDB |
+| 数据可视化 | `@mcui/mccharts`，根目录声明版本为 `^2.0.9` |
+| 语音输入 | 待接入语音识别能力，需验证设备、系统能力和麦克风权限 |
+| AI 服务 | 计划通过独立服务端调用大模型 API，具体服务商待定 |
+| 消费分析与预测 | 程序完成数据查询和数值计算，AI 辅助生成文字解释 |
+
+当前仓库仅包含鸿蒙客户端，没有 AI 服务端、模型配置或语音识别接入代码。后续接入时，模型 API 密钥由服务端管理，避免写入客户端或提交到仓库；调用在线分析前告知用户数据用途，并只发送完成任务所需的数据。
+
+## 开发环境与运行
+
+当前工程声明的配置：
+
+- HarmonyOS：`compatibleSdkVersion` 为 `5.0.0(12)`，即 API 12。
+- 工程模型：`modelVersion` 为 `5.0.0`。
+- 工具：支持上述工程配置和 SDK 的 DevEco Studio，以及随工具提供的 OHPM。
+- 运行设备：先验证手机模拟器或兼容的鸿蒙真机；模块还声明了平板类型，但平板布局尚未专项验证。
+
+建议先保持现有工程配置运行基础功能，再处理工具链升级。
+
+### 获取源码
+
+```bash
+git clone https://github.com/jianzhonshi/KnowSurplus.git
+cd KnowSurplus
 ```
 
-4. 封装账目数据表类，并实现增删改查等操作。
-```typescript
+### 安装依赖与启动
 
-import { relationalStore } from '@kit.ArkData';
-import AccountData from '../../../viewmodel/AccountData';
-import CommonConstants from '../../constants/CommonConstants';
-import Rdb from '../Rdb';
+1. 使用 DevEco Studio 打开仓库根目录，即包含 `build-profile.json5` 的目录。
+2. 根据 IDE 提示准备工程所需 SDK，在根目录执行 `ohpm install` 并完成工程同步。
+3. 在 IDE 中为自己的设备配置应用签名。仓库中的 `signingConfigs` 为空，需要使用本地签名配置。
+4. 选择目标设备和 `entry` 模块，构建并运行。
+5. 先验证新增、修改、删除、金额查询、图表展示及重启后的数据保留，再接入扩展功能。
 
-/**
- * 定义了一个管理账户数据的表格类，提供数据的增删改查操作
- */
-export default class AccountTable {
-  // 初始化账户表格，使用常量中定义的表格名、创建SQL和列配置
-  private accountTable = new Rdb(CommonConstants.ACCOUNT_TABLE.tableName, CommonConstants.ACCOUNT_TABLE.sqlCreate,
-    CommonConstants.ACCOUNT_TABLE.columns);
+当前版本无需配置 AI API 密钥。语音识别与在线 AI 服务的环境要求，会在功能接入后补充实际配置步骤。
 
-  /**
-   * 构造函数，初始化表格存储并调用回调函数
-   * @param callback 回调函数，获取RdbStore后执行
-   */
-  constructor(callback: Function = () => {
-  }) {
-    this.accountTable.getRdbStore(callback);
-  }
+## 当前基础功能使用方式
 
-  /**
-   * 获取RdbStore实例的封装方法
-   * @param callback 回调函数，获取RdbStore后执行
-   */
-  getRdbStore(callback: Function = () => {
-  }) {
-    this.accountTable.getRdbStore(callback);
-  }
+1. 在“记账”页点击添加，选择收入或支出及分类，填写金额和日期后保存。
+2. 点击已有账目打开编辑弹窗；进入编辑模式可以勾选并删除多条记录。
+3. 在搜索框输入金额进行精确查询，清空并提交搜索可恢复全部账目。
+4. 切换到“统计”页查看月度分类支出和年度各月收支，使用上月、下月按钮切换统计时间。
+5. 更改系统语言可查看原项目的中英文适配。
 
-  /**
-   * 插入数据到账户表格
-   * @param account 要插入的账户数据
-   * @param callback 回调函数，在数据插入完成后执行
-   */
-  insertData(account: AccountData, callback: Function) {
-    const valueBucket: relationalStore.ValuesBucket = generateBucket(account);
-    this.accountTable.insertData(valueBucket, callback);
-  }
+**已知限制：**当前金额输入只接受正整数，尚不支持直接输入 `18.50` 这样的金额。接入自然语言记账前，计划改为以“分”为单位存储、以“元”为单位展示，并处理已有数据迁移。
 
-  /**
-   * 从账户表格中删除数据
-   * @param account 要删除的账户数据
-   * @param callback 回调函数，在数据删除完成后执行
-   */
-  deleteData(account: AccountData, callback: Function) {
-    let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
-    predicates.equalTo('id', account.id);
-    this.accountTable.deleteData(predicates, callback);
-  }
+## 项目结构
 
-  /**
-   * 更新账户表格中的数据
-   * @param account 要更新的账户数据
-   * @param callback 回调函数，在数据更新完成后执行
-   */
-  updateData(account: AccountData, callback: Function) {
-    const valueBucket: relationalStore.ValuesBucket = generateBucket(account);
-    let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
-    predicates.equalTo('id', account.id);
-    this.accountTable.updateData(predicates, valueBucket, callback);
-  }
+以下为当前已有目录，计划功能将在后续开发中逐步加入。
 
-  /**
-   * 查询账户数据
-   * @param amount 查询的金额，如果isAll为false，则精确查询此金额
-   * @param callback 回调函数，查询完成后执行
-   * @param isAll 是否查询所有数据，默认为true
-   */
-  query(amount: number, callback: Function, isAll: boolean = true) {
-    let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
-    if (!isAll) {
-      predicates.equalTo('amount', amount);
-    }
-    this.accountTable.query(predicates, (resultSet: relationalStore.ResultSet) => {
-      let count: number = resultSet.rowCount;
-      if (count === 0 || typeof count === 'string') {
-        console.log(`${CommonConstants.TABLE_TAG}` + 'Query no results!');
-        callback([]);
-      } else {
-        resultSet.goToFirstRow();
-        const result: AccountData[] = [];
-        for (let i = 0; i < count; i++) {
-          let tmp: AccountData = {
-            id: 0, accountType: 0, typeText: '', amount: 0, time:''
-          };
-          tmp.id = resultSet.getDouble(resultSet.getColumnIndex('id'));
-          tmp.accountType = resultSet.getDouble(resultSet.getColumnIndex('accountType'));
-          tmp.typeText = resultSet.getString(resultSet.getColumnIndex('typeText'));
-          tmp.amount = resultSet.getDouble(resultSet.getColumnIndex('amount'));
-          tmp.time= resultSet.getString(resultSet.getColumnIndex('time'));
-          result[i] = tmp;
-          resultSet.goToNextRow();
-        }
-        callback(result);
-      }
-    });
-  }
-}
-
-/**
- * 根据账户数据生成一个关系存储的值桶
- *
- * 此函数用于将账户数据(AccountData类型)转换为关系存储中使用的值桶(relationalStore.ValuesBucket类型)
- * 它主要通过将账户数据中的关键字段复制到值桶对象中，从而实现数据格式的转换
- *
- * @param account AccountData类型的数据，表示账户信息，包括账户类型、类型文本和金额
- * @returns 返回一个relationalStore.ValuesBucket类型的对象，该对象包含了从账户数据中复制过来的关键信息
- */
-function generateBucket(account: AccountData): relationalStore.ValuesBucket {
-  // 初始化一个空的值桶对象
-  let obj: relationalStore.ValuesBucket = {};
-
-  // 将账户的账户类型复制到值桶对象
-  obj.accountType = account.accountType;
-
-  // 将账户的类型文本复制到值桶对象
-  obj.typeText = account.typeText;
-
-  // 将账户的金额复制到值桶对象
-  obj.amount = account.amount;
-
-  obj.time = account.time;
-
-  // 返回填充了账户信息的值桶对象
-  return obj;
-}
+```text
+KnowSurplus/
+├── AppScope/                         # 应用级配置与资源
+├── entry/
+│   ├── src/main/ets/
+│   │   ├── common/
+│   │   │   ├── constants/            # 公共常量
+│   │   │   ├── database/             # RDB 封装与账目表
+│   │   │   └── utils/                # 日志等工具
+│   │   ├── entryability/             # 应用入口
+│   │   ├── pages/MainPage.ets        # 记账与统计页面
+│   │   ├── view/DialogComponent.ets  # 账目编辑弹窗
+│   │   └── viewmodel/                # 账目数据类型与展示配置
+│   └── src/main/resources/           # 字符串、图标与页面配置
+├── hvigor/                           # 构建配置
+├── screenshots/device/               # 原项目截图与演示动图
+├── build-profile.json5               # SDK、模块与签名配置
+├── oh-package.json5                  # 工程依赖
+└── LICENSE                           # MIT 许可证
 ```
 
-#### 应用首页（记账页面）
-1. 创建应用主页面，主要包括使用TabContent创建框架并确定两个页面，Search组件创建的搜索栏和使用List组件创建的账目清单，主页如图所示：
-   ![image](screenshots/device/主页面.png)
-```typescript
-// Mainpage.ets
-  
-  // tabs组件的自定义构建方法
-  @State currentIndex: number = 0;
-  private tabsController: TabsController = new TabsController();
-  @Builder
-  tabBarBuilder(title: string, targetIndex: number, selectedIcon: Resource, unselectIcon: Resource) {
-    Column() {
-      Image(this.currentIndex === targetIndex ? selectedIcon : unselectIcon)
-        .width(24)
-        .height(24)
-      Text(title)
-        .fontFamily('HarmonyHeiTi-Medium')
-        .fontSize(10)
-        .fontColor(this.currentIndex === targetIndex ? '#0A59F7' : 'rgba(0,0,0,0.60)')
-        .textAlign(TextAlign.Center)
-        .lineHeight(14)
-        .fontWeight(500)
-    }
-    .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-    .onClick(() => {
-      this.currentIndex = targetIndex;
-      this.tabsController.changeIndex(targetIndex);
-    })
-  }
-```
-2. 在打开应用时，需要查询数据库中存储的账目并显示在主页面，因此生命周期函数aboutToAppear()应写为：
-```typescript
- // Mainpage.ets
+## 原项目界面参考
 
-/**
-   * 在组件即将出现时执行的操作。
-   * 此方法用于在组件出现之前获取并设置账户数据。
-   */
-  aboutToAppear() {
-    // 获取RDB存储，回调函数中将执行对数据库的操作
-    this.AccountTable.getRdbStore(() => {
-      // 查询账户数据，从0开始，返回所有匹配的结果
-      this.AccountTable.query(0, (result: AccountData[]) => {
-        // 将查询结果赋值给accounts属性
-        this.accounts = result;
-      }, true);
-    });
-  }
-```
-3. 点击右上角的“编辑”图标，主页面变为如图效果：
+以下动图来自 HarmonyAccounting，仅展示继承的基础功能，不代表知余的 AI、周期账单或预测功能已经完成。
 
-![image](screenshots/device/编辑.png)
+| 记账页面 | 统计页面 |
+| --- | --- |
+| ![原项目记账页面](screenshots/device/记账页面.gif) | ![原项目统计页面](screenshots/device/统计页面.gif) |
 
-4. 可以选中需要删除的账目，点击下方“删除”图标后删除对应账目。搜索栏在键入文本并回车时，实现搜索功能。
-```typescript
-// Mainpage.ets
-...
-/**
- * 删除列表项
- *
- * 遍历并删除待删除列表中的每个项。首先找到项在总列表中的索引，然后使用splice方法将其移除，
- * 同时调用AccountTable的deleteData方法来删除项。最后清空待删除列表，并设置编辑状态为false。
- */
-deleteListItem() {
-  // 遍历待删除列表
-  for (let i = 0; i < this.deleteList.length; i++) {
-    // 找到当前项在总列表中的索引
-    let index = this.accounts.indexOf(this.deleteList[i]);
-    // 从总列表中移除该项
-    this.accounts.splice(index, 1);
-    // 调用AccountTable的deleteData方法删除项，不需处理回调结果
-    this.AccountTable.deleteData(this.deleteList[i], () => {
-    });
-  }
-  // 清空待删除列表
-  this.deleteList = [];
-  // 设置编辑状态为false
-  this.isEdit = false;
-}
-...
-// 搜索功能
-.onSubmit((searchValue: string) => {
-  // 当提交搜索时，根据搜索值查询账户数据
-  if (searchValue === '') {
-    // 如果搜索值为空，查询所有账户数据
-    this.AccountTable.query(0, (result: AccountData[]) => {
-      this.accounts = result; // 更新账户数据列表
-    }, true);
-  } else {
-    // 如果搜索值不为空，根据搜索值查询账户数据
-    this.AccountTable.query(Number(searchValue), (result: AccountData[]) => {
-      this.accounts = result; // 更新账户数据列表
-    }, false);
-  }
-})
-... 
+## 开发路线与演示目标
 
-```
+- [x] 导入基础源码、完整提交历史和许可证。
+- [x] 明确知余的项目定位与扩展计划。
+- [ ] 完成基础工程编译和设备运行验证。
+- [ ] 更新应用名称、图标与界面，完善金额精度和数据模型。
+- [ ] 实现周期账单管理、到期生成与重复校验。
+- [ ] 接入文字 AI 记账与消费分析。
+- [ ] 接入语音识别，跑通语音记账流程。
+- [ ] 实现未来三个月支出预测与组成图表。
+- [ ] 完成异常处理、端到端演示和课程报告。
 
+功能完成后，计划通过以下操作验证：
 
-5. 右下角的“添加”按钮可以打开一个自定义弹窗，并在弹窗里新建账目信息。点击账目清单中的某个账目，也可以打开自定义弹窗，并修改账目信息。自定义弹窗由使用Tabs组件创建的账目类别、使用TextInput组件创建的输入栏和确定按钮组成。
-![image](screenshots/device/添加.png)
-```typescript
-// Mainpage.ets
-...
-selectListItem(item: AccountData) {
-  // 设置插入标志为 false，表示当前操作不是插入新条目
-  this.isInsert = false;
+| 场景 | 预期可验证结果 |
+| --- | --- |
+| 现场输入一段新的语音消费描述 | 生成待确认账目，确认保存，重启后仍可查询 |
+| 询问某月分类支出 | 回答中的金额、日期范围与数据库明细一致 |
+| 检查同一周期计划的到期账单两次 | 只生成一条对应月份的待确认账单 |
+| 调整未来固定支出的金额或状态 | 重新预测后，固定支出部分与总预测随之变化 |
 
-  // 查找当前选中项在账户列表中的索引
-  this.index = this.accounts.indexOf(item);
+用于历史分析与预测的预置流水将明确标注为演示数据。上述场景是后续开发的验证目标，当前尚未完成验收。
 
-  // 复制选中项的数据到新账户对象
-  // 这样可以确保操作现有数据时不会直接修改原始数据源
-  this.newAccount = {
-    id: item.id, // 账户ID
-    accountType: item.accountType, // 账户类型
-    typeText: item.typeText, // 账户类型的文本表示
-    amount: item.amount, // 账户金额
-    time: item.time // 账户操作时间
-  };
-}
-...
-// 点击账目打开弹窗
-.onClick(() => {
-  this.selectListItem(item);
-  this.dialogController.open();
-})
-  ...
-// 点击“添加”按钮打开弹窗
-.onClick(() => { // 设置按钮点击事件
-  this.isInsert = true; // 设置插入状态为true
-  this.newAccount = { id: 0, accountType: 0, typeText: '', amount: 0 ,time: ''}; // 初始化新的账户对象
-  this.dialogController.open(); // 打开对话框
-})
+## 来源与许可证
 
-```
+- 当前仓库：[jianzhonshi/KnowSurplus](https://github.com/jianzhonshi/KnowSurplus)
+- 基础项目：[yang-kun-long/HarmonyAccounting](https://github.com/yang-kun-long/HarmonyAccounting)
+- 原项目作者：Yang Kunlong。
+- 许可证：[MIT License](LICENSE)，保留原作者版权声明。
 
-
-6. 点击时间输入框，弹出时间选择弹框，选择时间后点击确定，即可完成时间选择。不选择时间则默认为当前时间
-![image](screenshots/device/选择时间.png)
-```typescript
-// DialogComponent.ets
-/**
- * 显示日期选择对话框
- * 通过调用DatePickerDialog.show方法，为用户界面弹出一个日期选择器
- * 用户可以选择或者取消选择一个日期，并且这些操作会有对应的回调函数来处理
- */
-showDatePickerDialog() {
-  // 初始化日期选择器，并配置其属性
-  DatePickerDialog.show({
-    // 设置可选日期范围的开始日期
-    start: new Date('2022-1-1'),
-    // 设置可选日期范围的结束日期
-    end: new Date('2050-12-31'),
-    // 设置默认选中的日期
-    selected: this.selectedDate,
-    // 设置是否显示农历日期，此处设置为不显示
-    lunar: false,
-    // 当用户确认选择日期时的回调函数
-    onDateAccept: (value: Date) => {
-      // 当用户确认选择日期后，更新选中的日期
-      this.selectedDate = value;
-      // 更新输入数据为用户选择的日期字符串
-      this.inputData = this.getStringTime(value);
-      // 打印确认选择的日期信息
-      console.info('DatePickerDialog:onDateAccept()', JSON.stringify(value));
-    },
-    // 当用户取消选择日期时的回调函数
-    onCancel: () => {
-      // 打印取消选择日期的信息
-      console.info('DatePickerDialog:onCancel()');
-    },
-    // 当用户更改选中日期时的回调函数
-    onDateChange: (value: Date) => {
-      // 打印更改后的选中日期信息
-      console.info('DatePickerDialog:onDateChange()', JSON.stringify(value));
-    }
-  });
-}
-  ...
-// 创建一个列布局
-Column() {
-  // 根据条件显示不同的文本内容
-  Text(
-    // 如果inputData为空，则显示格式化后的selectedDate时间，否则显示inputData的内容
-    this.inputData===''?this.getStringTime(this.selectedDate):this.inputData
-  )
-    // 为文本内容添加内边距
-    .padding({
-      // 定义内边距的左、上、下边距为CommonConstants.MINIMUM_SIZE
-      left: CommonConstants.MINIMUM_SIZE,
-      top: CommonConstants.MINIMUM_SIZE,
-      bottom: CommonConstants.MINIMUM_SIZE
-    })
-      // 设置文本内容的圆角
-    .borderRadius(CommonConstants.MINIMUM_SIZE)
-      // 设置文本内容的背景颜色为白色
-    .backgroundColor(Color.White)
-      // 设置点击事件处理函数
-    .onClick(() => {
-      // 当文本被点击时，显示日期选择对话框
-      this.showDatePickerDialog();
-    })
-}
-  ...
-```
-
-7. 点击“确定”按钮会调用accept()函数，根据isInsert的值来进行账目的添加或修改。
-```typescript
-/**
-   * 处理账户的插入或更新
-   * @param isInsert 指示是插入还是更新账户，true为插入，false为更新
-   * @param newAccount 要插入或更新的账户数据
-   */
-  accept(isInsert: boolean, newAccount: AccountData): void {
-    if (isInsert) {
-      // 当插入新账户时，记录日志并插入数据
-      Logger.info(`${CommonConstants.INDEX_TAG}`, `The account inserted is:  ${JSON.stringify(newAccount)}`);
-      this.AccountTable.insertData(newAccount, (id: number) => {
-        newAccount.id = id;
-        this.accounts.push(newAccount);
-      });
-    } else {
-      // 当更新账户时，先更新数据，然后重置accounts数组和index
-      this.AccountTable.updateData(newAccount, () => {
-      });
-      let list = this.accounts;
-      this.accounts = [];
-      list[this.index] = newAccount;
-      this.accounts = list;
-      this.index = -1;
-    }
-  }
-```
-
-#### 统计页面
-1. 统计页面显示当前月份的支出和收入情况，以及支出和收入的趋势图，并在顶部显示月份选择按钮。
-![image](screenshots/device/统计.png)
-2. “上个月”和“下个月”按钮可以切换月份，以显示前一个月或后一个月的支出和收入情况。采用鸿蒙自带的SymbolGlyph实现动画效果
-```typescript
-// Mainpage.ets
-  ...
-Row() {
-  // 创建一个行容器，用于放置返回上月的按钮和文本
-  Row() {
-    // 使用图标表示返回上月的动作
-    SymbolGlyph($r('sys.symbol.arrow_left_circle'))
-      .fontColor([$r('app.color.main_color')])
-      .fontSize($r('app.float.component_size_S'))
-      .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .effectStrategy(SymbolEffectStrategy.SCALE)
-        // 当isActive状态为真时，应用弹跳效果
-      .symbolEffect(new BounceSymbolEffect(EffectScope.LAYER, EffectDirection.UP), this.isActive)
-        // 点击图标时切换isActive状态，并调用lastMonth方法
-      .onClick(() => {
-        this.isActive = !this.isActive;
-        this.lastMonth();
-      })
-      .margin({
-        left: $r('app.float.font_size_L'),
-        top: $r('app.float.font_size_L')
-      })
-    // 显示“上月”文本
-    Text($r('app.string.last_month'))
-      .height($r('app.float.component_size_SM'))
-      .fontSize($r('app.float.font_size_M'))
-      .margin({
-        top: $r('app.float.font_size_L')
-      })
-  }
-  // 设置组件的宽度为屏幕宽度
-  .width(CommonConstants.TOP_WIDTH)
-    // 设置组件内容的水平对齐方式为左对齐
-    .justifyContent(FlexAlign.Start)
-      // 设置组件的上边距和下边距
-    .margin({ top: $r('app.float.edge_size_SM'), bottom: $r('app.float.edge_size_MM') })
-
-  // 创建一个行容器，用于显示当前选择的年月信息
-  Row() {
-    // 显示选中的年月信息
-    Text(this.selctedYear + this.getSourceString('year')
-      + this.selctedMonth + this.getSourceString('month'))
-      .height($r('app.float.component_size_SM'))
-      .fontSize($r('app.float.font_size_M'))
-      .margin({
-        top: $r('app.float.font_size_L')
-      })
-  }
-  // 设置组件的宽度为屏幕宽度
-  .width(CommonConstants.TOP_WIDTH)
-    // 设置组件内容的水平对齐方式为居中对齐
-    .justifyContent(FlexAlign.Center)
-      // 设置组件的上边距和下边距
-    .margin({ top: $r('app.float.edge_size_SM'), bottom: $r('app.float.edge_size_MM') })
-
-  // 创建一个行容器，用于包含下个月切换的UI
-  Row() {
-    // 显示“下月”文本
-    Text($r('app.string.next_month'))
-      .height($r('app.float.component_size_SM'))
-      .fontSize($r('app.float.font_size_M'))
-      .margin({
-        top: $r('app.float.font_size_L')
-      })
-    // 使用图标表示跳转到下个月的动作
-    SymbolGlyph($r('sys.symbol.arrow_right_circle'))
-      .fontColor([$r('app.color.main_color')])
-      .fontSize($r('app.float.component_size_S'))
-      .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_COLOR)
-      .effectStrategy(SymbolEffectStrategy.SCALE)
-        // 当isActive状态为真时，应用弹跳效果
-      .symbolEffect(new BounceSymbolEffect(EffectScope.LAYER, EffectDirection.UP), this.isActive)
-        // 点击图标时切换isActive状态，并调用nextMonth方法
-      .onClick(() => {
-        this.isActive = !this.isActive;
-        this.nextMonth();
-      })
-      .margin({
-        right: $r('app.float.font_size_L'),
-        top: $r('app.float.font_size_L')
-      })
-
-  }
-  // 设置组件的宽度为屏幕宽度
-  .width(CommonConstants.TOP_WIDTH)
-    // 设置组件内容的水平对齐方式为右对齐
-    .justifyContent(FlexAlign.End)
-      // 设置组件的上边距和下边距
-    .margin({ top: $r('app.float.edge_size_SM'), bottom: $r('app.float.edge_size_MM') })
-}
-  ...
-```
-
-3. 统计页面使用饼状图显示当前月份的支出和收入情况，以及支出和收入的趋势图，使用了第三方组件库[mccharts](http://meichuang.org.cn/)实现。
-```typescript
-//Mainpage.ets
-...
-  /创建饼状图数据
-let defOption: Options = new Options({
-  legend: {
-    show: true,
-    left: '50%',
-    top: '2%',
-    itemGap: 10,
-    itemTextGap: 10,
-    itemWidth: 8,
-    itemHeight: 8,
-    textStyle: {
-      color: '#000',
-      fontWeight: 'normal',
-      fontFamily: 'sans-serif',
-      fontSize: 40
-    }
-  },
-  tooltip: {
-    borderColor: '#f72659f5',
-    borderWidth: 1,
-    backgroundColor: '#fff',
-    textStyle: { // 文本样式配置
-      color: '#000'
-    }
-  },
-  title:{
-    show:true,
-    text:this.getSourceString('bing_title'),
-    textStyle:{
-      color:'#fff',
-      fontSize:20,
-
-    },
-    subtext:this.getSourceString('bing_subtitle'),
-    subtextStyle:{
-      color:'#fff',
-      fontSize:14,
-    }
-  },
-  series:[
-    {
-      data:weekdatas,
-      label:{
-        show:true,
-        fontSize:64,
-      }
-    }
-  ]
-})
-  
-...
-// 直方图数据
-let defOption: Options = new Options({
-  legend:{
-    show:true,
-    left:'50%',
-    top:'2%',
-    itemGap:10,
-    itemWidth:8,
-    itemHeight:8,
-    textStyle:{
-      color:'#000',
-      fontWeight:'normal',
-      fontFamily:'sans-serif',
-      fontSize:40
-    }
-  },
-  xAxis:{
-    type:'category',
-    axisLabel :{
-      fontSize:40
-    },
-    data:this.getSourceString('month_list').split('-'),
-
-  },
-  yAxis:{
-    type:'value',
-    name:this.getSourceString('amount'),
-    nameTextStyle:{
-      color:'#000',
-      fontSize:40,
-    }
-  },
-  // dataZoom: {
-  //   show: true,
-  //   start: 3,
-  //   end: 8
-  // },
-  title:{
-    show:true,
-    text:this.selctedYear+this.getSourceString('month_title'),
-    textStyle:{
-      color:'#fff',
-      fontSize:20,
-
-    },
-    subtext:this.getSourceString('month_subtitle'),
-    subtextStyle:{
-      color:'#fff',
-      fontSize:14,
-    }
-  },
-  series:[
-    {
-      name:this.getSourceString('month_pay'),
-      data:monthPaydatas,
-      label:{
-        show:true,
-        fontSize:40,
-      }
-    }
-    ,{
-    name:this.getSourceString('month_income'),
-    data:monthIncomedatas,
-    label:{
-      show:true,
-      fontSize:10,
-    }
-  }
-  ],
-  tooltip:{
-    borderColor:'#f72659f5',
-    borderWidth:1,
-    backgroundColor:'#fff',
-    textStyle:{
-      color:'#000',
-      fontSize:18,
-    }
-  }
-})
-```
-### 五、 国际化
-1. 本应用支持多语言，使用自带的resource中的string实现中英文切换，目前支持中文和英文。
-![image](screenshots/device/中英文.png)
-2. 系统切换英文后，程序自动转换为英文
-
-![image](screenshots/device/英文首页.png)
-![image](screenshots/device/英文统计.png)
-### 六、 使用说明
-
-
-1. 底部导航栏，点击“记账”图标，进入记账页面，也即应用首页。点击“统计”图标，进入统计页面。
-2. 在应用首页，点击右下角“添加”图标，在弹出的窗口中选择账目类型并填写金额，点击时间弹出时间选择弹框，点击确定选择时间，再点击“确定”按钮添加一条账目。
-3. 在应用首页，点击右上角“编辑”图标，选中想要删除的账目，点击下方“删除”图标，删除选择的账目。
-4. 在应用首页，点击想要编辑的账目，在弹出的窗口中更改账目类型或金额，点击“确定”按钮修改一条账目。
-5. 在应用首页，点击搜索栏，填写想要查找的账目金额，点击“搜索”图标后下方刷新为金额为查找金额的账目，搜索栏为空时显示全部账目。
-6. 在统计页面，点击上个月，点击下个月，切换月份。
-7. 统计页面分两个部分，一个是月度账目分类统计，饼状图展示。另一个是月度账目收支金额统计，直方图展示。
-8. 点击饼状图的某一类，可以查看该类账目的详细数据。
-9. 点击直方图的某一个月份，可以查看该月份账目的详细数据。
-
-### 七、 约束与限制
-
-1. 本示例仅支持标准系统上运行，支持设备：华为手机。
-2. HarmonyOS系统：HarmonyOS NEXT Developer Beta1及以上。
-3. DevEco Studio版本：DevEco Studio NEXT Developer Beta1及以上。
-4. HarmonyOS SDK版本：HarmonyOS NEXT Developer Beta1 SDK及以上。
-
-### 八、 项目地址
-https://github.com/yang-kun-long/HarmonyAccounting
+课程报告将分别说明原项目已有能力与知余新增的设计、代码和验证结果。原项目的实现教程可查阅 [HarmonyAccounting README](https://github.com/yang-kun-long/HarmonyAccounting/blob/main/README.md)。
