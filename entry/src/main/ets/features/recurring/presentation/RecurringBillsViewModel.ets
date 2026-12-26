@@ -8,6 +8,8 @@ export class RecurringBillsViewModel {
   pending: RecurringBill[] = [];
   history: RecurringBill[] = [];
   busy: boolean = false;
+  loaded: boolean = false;
+  stale: boolean = true;
   errorMessage: string = '';
   notice: string = '';
 
@@ -28,18 +30,25 @@ export class RecurringBillsViewModel {
     this.busy = true;
     this.errorMessage = '';
     this.notice = '';
+    let committed = false;
     try {
       await action();
+      committed = true;
+      this.notice = notice;
       const snapshot = await this.service.load();
       this.plans = snapshot.plans;
       this.pending = snapshot.pending;
       this.history = snapshot.history;
-      this.notice = notice;
+      this.loaded = true;
+      this.stale = false;
       return true;
     } catch (error) {
       const reason = error as Error;
-      this.errorMessage = reason.message || '操作失败，请重试';
-      return false;
+      this.stale = true;
+      this.errorMessage = committed && notice !== '' ?
+        `操作已完成，但列表刷新失败，请点击“检查到期”刷新，勿重复提交。${reason.message}` :
+        reason.message || '操作失败，请重试';
+      return committed && notice !== '';
     } finally {
       this.busy = false;
     }

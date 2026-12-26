@@ -31,7 +31,7 @@ export struct ForecastPanel {
         }
         ForEach(this.model.report.expenses, (expense: ForecastExpense) => {
           ListItem() {
-            ForecastExpenseCard({ expense: expense, busy: this.model.busy,
+            ForecastExpenseCard({ expense: expense, busy: this.model.busy || this.model.stale,
               onToggle: () => this.model.exclude(expense.id, !expense.excluded) })
           }
         }, (expense: ForecastExpense) => expense.id.toString())
@@ -45,7 +45,7 @@ export struct ForecastPanel {
       Row() {
         Text('计算依据').fontSize(17).fontWeight(FontWeight.Medium).layoutWeight(1)
         Button('管理样本').fontSize(12).backgroundColor('#EDF2FF').fontColor('#245BDB')
-          .enabled(!this.model.busy).onClick(() => this.expensesVisible = true)
+          .enabled(!this.model.busy && !this.model.stale).onClick(() => this.expensesVisible = true)
       }.width('100%')
       Text('未来月支出 = 当月固定支出 + 历史非固定支出月均值').fontSize(13).fontColor('#475467').width('100%')
       Text(`非固定支出基线：${this.model.report.hasHistory ? '¥' + Money.format(this.model.report.baselineMinor) + '/月' : '暂无完整月份样本'}`)
@@ -88,6 +88,9 @@ export struct ForecastPanel {
       }.width('100%')
       if (this.model.errorMessage !== '') {
         Text(this.model.errorMessage).fontSize(13).fontColor('#B42318').width('100%')
+      }
+      if (this.model.stale && this.model.loaded) {
+        Text('以下为上次计算结果，数据可能已变化，请重新计算后使用。').fontSize(12).fontColor('#B54708')
       }
       Scroll() {
         Column({ space: 12 }) {

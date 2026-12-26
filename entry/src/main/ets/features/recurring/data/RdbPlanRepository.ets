@@ -57,6 +57,7 @@ export class RdbPlanRepository implements PlanRepository {
   changeStatus(id: number, status: PlanStatus, today: string): Promise<void> {
     return this.database.transaction(async (store: relationalStore.RdbStore): Promise<void> => {
       const plan = await findPlan(store, id);
+      if (plan.status === status) return;
       if (plan.status === PlanStatus.Cancelled) {
         throw new Error('已取消的计划不能恢复，请新建计划');
       }

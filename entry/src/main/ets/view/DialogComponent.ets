@@ -1,7 +1,6 @@
 import { Money } from '../common/utils/Money';
 
 
-import { promptAction } from '@kit.ArkUI';
 import AccountData from '../viewmodel/AccountData';
 import AccountItem from '../viewmodel/AccountItem';
 import CommonConstants from '../common/constants/CommonConstants';
@@ -14,7 +13,7 @@ export struct DialogComponent {
   controller?: CustomDialogController;
   @Link isInsert: boolean;
   @Link newAccount: AccountData;
-  confirm?: (isInsert: boolean, newAccount: AccountData) => void;
+  confirm?: (isInsert: boolean, newAccount: AccountData) => Promise<boolean>;
   private scroller: Scroller = new Scroller();
   @State inputAmount: string = '';
   @State payList: Array<AccountItem> = PayList;
@@ -23,6 +22,28 @@ export struct DialogComponent {
   @State curIndex: number = 0;
   @State curType: string = '';
   @State entryDate: string = '';
+  @State saving: boolean = false;
+  @State errorMessage: string = '';
+
+  private async submit(): Promise<void> {
+    if (this.saving) return;
+    this.errorMessage = '';
+    if (this.newAccount.typeText === '' || this.curIndex !== this.newAccount.accountType) {
+      this.errorMessage = '请选择收入或支出分类';
+      return;
+    }
+    this.saving = true;
+    try {
+      const account: AccountData = {
+        id: this.newAccount.id, accountType: this.newAccount.accountType,
+        typeText: this.newAccount.typeText, amountMinor: Money.parse(this.inputAmount), time: this.entryDate
+      };
+      if (this.confirm && await this.confirm(this.isInsert, account)) this.controller?.close();
+      else this.errorMessage = '保存失败，填写内容已保留，请重试；原记录被删除时请返回后重新新增';
+    } catch (error) {
+      this.errorMessage = (error as Error).message || '保存失败，填写内容已保留，请重试';
+    } finally { this.saving = false; }
+  }
 
   @Builder
   /**
@@ -56,6 +77,7 @@ export struct DialogComponent {
     })
   }
   showDatePickerDialog(): void {
+    if (this.saving) return;
     const selected = LedgerDate.parse(this.entryDate) ?? new Date();
     this.getUIContext().showDatePickerDialog({
       start: new Date(2000, 0, 1), end: new Date(2100, 11, 31),
@@ -86,6 +108,7 @@ export struct DialogComponent {
    * @param item 被选中的账户项，包含账户类型和类型文本
    */
   selectAccount(item: AccountItem) {
+    if (this.saving) return;
     // 将选中项的账户类型赋值给新账户的账户类型
     this.newAccount.accountType = item.accountType;
     // 将选中项的类型文本赋值给新账户的类型文本
@@ -103,7 +126,7 @@ export struct DialogComponent {
         .width($r('app.float.component_size_L'))// 设置图像的高度
         .height($r('app.float.component_size_S'))// 当图像被点击时，关闭当前控制器（如果存在）
         .onClick(() => {
-          this.controller?.close();
+          if (!this.saving) this.controller?.close();
         })
 
 
@@ -200,7 +223,7 @@ export struct DialogComponent {
       // 设置为水平方向，因为默认就是水平方向，所以这里主要是为了强调或未来可能的改变预留
       .vertical(false)
       // 设置标签栏模式为固定模式，以确保在滚动时标签栏保持不动
-      .barMode(BarMode.Fixed)
+      .barMode(BarMode.Fixed).enabled(!this.saving)
       // 当标签切换时触发onChange回调，更新当前标签索引
       .onChange((index) => {
         // 将当前索引设置为切换到的标签索引
@@ -225,7 +248,7 @@ export struct DialogComponent {
             .textAlign(TextAlign.End)
             .padding({ left: 12, right: 0 })
             .backgroundColor(Color.Transparent)
-            .type(InputType.NUMBER_DECIMAL)
+            .type(InputType.NUMBER_DECIMAL).enabled(!this.saving)
             .onChange((value: string) => {
               this.inputAmount = value;
             })
@@ -265,35 +288,21 @@ export struct DialogComponent {
        * 创建一个确认按钮，用于在界面中确认操作
        * 该按钮根据当前的语言资源文件设置确认文本，并在点击时执行确认逻辑
        * 如果账户类型文本为空或当前索引与新账户的账户类型不匹配，则显示提示信息
-       * 如果输入的金额符合正则表达式规则，则将金额赋值给新账户，并调用确认回调（如果存在）
-       * 最后，关闭控制器
+       * 金额校验后等待数据库保存结果；成功关闭，失败保留草稿并展示提示。
        */
       Column() {
+        if (this.errorMessage !== '') {
+          Text(this.errorMessage).fontSize(12).fontColor('#B42318').padding({ left: 12, right: 12, bottom: 8 })
+        }
         Button() {
-          Text($r('app.string.confirm_text'))
+          Text(this.saving ? '保存中…' : $r('app.string.confirm_text'))
             .fontSize($r('app.float.font_size_M'))
             .fontColor(Color.White)
         }
         .width(CommonConstants.FULL_WIDTH)
         .height($r('app.float.component_size_M'))
-        .onClick(() => {
-          // 检查账户类型文本是否为空或当前索引与账户类型不匹配
-          if (this.newAccount.typeText === '' || this.curIndex !== this.newAccount.accountType) {
-            promptAction.showToast({ message: CommonConstants.TOAST_TEXT_1, bottom: CommonConstants.PROMPT_BOTTOM });
-          } else {
-            try {
-              const minor = Money.parse(this.inputAmount);
-              const account: AccountData = {
-                id: this.newAccount.id, accountType: this.newAccount.accountType,
-                typeText: this.newAccount.typeText, amountMinor: minor, time: this.entryDate
-              };
-              this.confirm && this.confirm(this.isInsert, account);
-              this.controller?.close();
-            } catch (error) {
-              promptAction.showToast({ message: (error as Error).message, bottom: CommonConstants.PROMPT_BOTTOM });
-            }
-          }
-        })
+        .enabled(!this.saving)
+        .onClick(() => this.submit())
       }
       
       // 设置布局权重为充满整个屏幕

@@ -75,7 +75,7 @@ export default class AccountTable {
    * @param month 可选的记账月份（1到12），兼容历史未补零日期
    */
   query(amountMinor: number, callback: (accounts: AccountData[]) => void, isAll: boolean = true,
-    year?: number, month?: number) {
+    year?: number, month?: number, onError: (error: Error) => void = () => {}) {
     let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
     if (!isAll) {
       predicates.equalTo('amount_minor', amountMinor);
@@ -108,7 +108,7 @@ export default class AccountTable {
         }
         callback(result.sort(LedgerEntryOrder.compare));
       }
-    });
+    }, onError);
   }
 }
 

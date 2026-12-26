@@ -88,13 +88,13 @@ export struct RecurringBillsPanel {
     Column({ space: 12 }) {
       Row() {
         Text('周期账单').fontSize(24).fontWeight(FontWeight.Bold).layoutWeight(1)
-        Button('新建').fontSize(14).backgroundColor('#245BDB').enabled(!this.model.busy)
+        Button('新建').fontSize(14).backgroundColor('#245BDB').enabled(!this.model.busy && !this.model.stale)
           .onClick(() => this.createPlan())
       }.width('100%')
       Row() {
         Column({ space: 4 }) {
           Text('待确认支出').fontSize(13).fontColor('#667085')
-          Text(`¥${this.model.pendingTotal()}`).fontSize(26).fontWeight(FontWeight.Bold)
+          Text(this.model.loaded ? `¥${this.model.pendingTotal()}` : '—').fontSize(26).fontWeight(FontWeight.Bold)
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         Button(this.model.busy ? '处理中…' : '检查到期').fontSize(13)
           .backgroundColor('#EDF2FF').fontColor('#245BDB').enabled(!this.model.busy)
@@ -116,14 +116,20 @@ export struct RecurringBillsPanel {
       if (this.model.notice !== '') {
         Text(this.model.notice).fontSize(13).fontColor('#067647').width('100%')
       }
+      if (this.model.busy && !this.model.loaded) {
+        Text('正在检查到期账单…').fontSize(13).fontColor('#667085')
+      }
+      if (this.model.stale && this.model.loaded) {
+        Text('以下为上次读取的记录，请点击“检查到期”刷新后再操作。').fontSize(12).fontColor('#B54708')
+      }
       List({ space: 12 }) {
         if (this.section === 0) {
-          if (!this.model.busy && this.model.pending.length === 0) {
+          if (this.model.loaded && !this.model.busy && this.model.errorMessage === '' && this.model.pending.length === 0) {
             ListItem() { this.emptyState('暂无待确认账单') }
           }
           ForEach(this.model.pending, (bill: RecurringBill) => {
             ListItem() {
-              RecurringBillCard({ bill: bill, busy: this.model.busy,
+              RecurringBillCard({ bill: bill, busy: this.model.busy || this.model.stale,
                 onConfirm: () => this.model.confirm(bill.id), onSkip: () => this.skipBill(bill) })
             }
           }, (bill: RecurringBill) => bill.id.toString())
@@ -132,12 +138,12 @@ export struct RecurringBillsPanel {
             Text('暂停期间不补生成往月账单；恢复时从当月继续。已生成的账单保持不变。')
               .fontSize(12).fontColor('#667085').width('100%')
           }
-          if (!this.model.busy && this.model.plans.length === 0) {
+          if (this.model.loaded && !this.model.busy && this.model.errorMessage === '' && this.model.plans.length === 0) {
             ListItem() { this.emptyState('还没有周期计划') }
           }
           ForEach(this.model.plans, (plan: RecurringPlan) => {
             ListItem() {
-              RecurringPlanCard({ plan: plan, busy: this.model.busy,
+              RecurringPlanCard({ plan: plan, busy: this.model.busy || this.model.stale,
                 onEdit: () => this.edit(plan),
                 onToggle: () => this.model.changeStatus(plan.id,
                   plan.status === PlanStatus.Paused ? PlanStatus.Active : PlanStatus.Paused),
@@ -146,7 +152,7 @@ export struct RecurringBillsPanel {
           }, (plan: RecurringPlan) => plan.id.toString())
         } else {
           ListItem() { Text('最近 50 条处理记录').fontSize(12).fontColor('#667085') }
-          if (!this.model.busy && this.model.history.length === 0) {
+          if (this.model.loaded && !this.model.busy && this.model.errorMessage === '' && this.model.history.length === 0) {
             ListItem() { this.emptyState('暂无处理记录') }
           }
           ForEach(this.model.history, (bill: RecurringBill) => {

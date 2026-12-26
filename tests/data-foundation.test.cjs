@@ -1,105 +1,8 @@
-// Node 22.13+ and the DevEco SDK's TypeScript compiler; no app dependencies are installed.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const sdk = process.env.DEVECO_SDK_HOME;
-if (!sdk) throw new Error('Set DEVECO_SDK_HOME to the DevEco Studio sdk directory.');
-const ts = require(path.join(sdk, 'default/openharmony/ets/build-tools/ets-loader/node_modules/typescript'));
-const root = path.join(__dirname, '../entry/src/main/ets');
-const cache = new Map();
-let activeStore;
-class Predicates {
-  constructor(table) { this.table = table; this.parts = []; this.values = []; }
-  clause(text) {
-    if (this.parts.length && !['(', 'OR'].includes(this.parts.at(-1))) this.parts.push('AND');
-    this.parts.push(text); return this;
-  }
-  equalTo(column, value) { this.values.push(value); return this.clause(`${column} = ?`); }
-  beginWrap() { return this.clause('('); }
-  endWrap() { this.parts.push(')'); return this; }
-  or() { this.parts.push('OR'); return this; }
-  like(column, value) { this.values.push(value); return this.clause(`${column} LIKE ?`); }
-  where() { return this.parts.length ? ' WHERE ' + this.parts.join(' ') : ''; }
-}
-class Rows {
-  constructor(rows) { this.rows = rows; this.rowCount = rows.length; this.index = -1; this.columns = Object.keys(rows[0] || {}); }
-  goToFirstRow() { this.index = 0; return this.rows.length > 0; }
-  goToNextRow() { return ++this.index < this.rows.length; }
-  getColumnIndex(column) { return column; }
-  value(column) { return this.rows[this.index][typeof column === 'number' ? this.columns[column] : column]; }
-  getLong(column) { return Number(this.value(column)); }
-  getDouble(column) { return Number(this.value(column)); }
-  getString(column) { return String(this.value(column)); }
-  close() {}
-}
-class Store {
-  constructor(db = new DatabaseSync(':memory:')) { this.db = db; }
-  beginTransaction() { this.db.exec('BEGIN'); }
-  commit() { this.db.exec('COMMIT'); }
-  rollBack() { this.db.exec('ROLLBACK'); }
-  async executeSql(sql, values = []) {
-    if (this.failSQL && sql.startsWith(this.failSQL)) throw new Error('Injected migration failure');
-    this.db.prepare(sql).run(...values);
-  }
-  async querySql(sql, values = []) { return new Rows(this.db.prepare(sql).all(...values)); }
-  async query(predicates, columns = ['*']) {
-    return this.querySql(`SELECT ${columns.join(',')} FROM ${predicates.table}${predicates.where()}`, predicates.values);
-  }
-  async insert(table, values) {
-    const keys = Object.keys(values);
-    const result = this.db.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map(k => values[k]));
-    return Number(result.lastInsertRowid);
-  }
-  async update(values, predicates) {
-    const keys = Object.keys(values);
-    return this.db.prepare(`UPDATE ${predicates.table} SET ${keys.map(k => `${k} = ?`).join(',')}${predicates.where()}`)
-      .run(...keys.map(k => values[k]), ...predicates.values).changes;
-  }
-}
-const kit = { relationalStore: { SecurityLevel: { S1: 1 }, RdbPredicates: Predicates } };
-class RdbAdapter {
-  constructor() {}
-  getRdbStore(callback) { callback(); }
-  query(predicates, callback) { activeStore.query(predicates).then(callback); }
-  insertData(values, callback) { activeStore.insert('accountTable', values).then(callback); }
-  updateData(predicates, values, callback) { activeStore.update(values, predicates).then(count => callback(count > 0)); }
-}
-function load(relative) {
-  const filename = path.resolve(root, relative);
-  if (cache.has(filename)) return cache.get(filename);
-  if (filename === path.join(root, 'common/database/Rdb.ets')) return { default: RdbAdapter };
-  const exports = {};
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
-  }).outputText;
-  vm.runInNewContext(code, { exports, Date, Number, console, $r: value => value,
-    require: name => name === '@kit.ArkData' ? kit : load(path.resolve(path.dirname(filename), name + '.ets')) }, { filename });
-  cache.set(filename, exports); return exports;
-}
-const { Money } = load('common/utils/Money.ets');
-const { LedgerDate } = load('features/ledger/domain/LedgerDate.ets');
-const { DatabaseSchema } = load('common/database/DatabaseSchema.ets');
-const AccountTable = load('common/database/tables/AccountTable.ets').default;
-const { RdbStatisticsRepository } = load('features/ledger/data/RdbStatisticsRepository.ets');
-const { RdbForecastRepository } = load('features/forecast/data/RdbForecastRepository.ets');
-const { RdbBillRepository } = load('features/recurring/data/RdbBillRepository.ets');
-function database(store) {
-  return { run: operation => operation(store), transaction: async operation => {
-    store.beginTransaction(); try { const result = await operation(store); store.commit(); return result; }
-    catch (error) { store.rollBack(); throw error; }
-  } };
-}
-function legacy() {
-  const store = new Store();
-  store.db.exec(`CREATE TABLE accountTable(id INTEGER PRIMARY KEY AUTOINCREMENT, accountType INTEGER, typeText TEXT, amount INTEGER, time TEXT);
-    INSERT INTO accountTable VALUES (2,0,'foods',18.50,'2026-12-1 星期二'),(4,0,'foods',0.29,'2026-12-03'),
-    (6,1,'income',1000,'2026-11-1 星期日'),(9,0,'games',25,'bad historical date'),(50,0,'foods',1,'2026-1-1');
-    DELETE FROM accountTable WHERE id=50;`);
-  return store;
-}
+const { fs,path,vm,ts,root,load,Store,database,legacy,Money,LedgerDate,DatabaseSchema,AccountTable,
+  RdbStatisticsRepository,RdbForecastRepository,RdbBillRepository,setActiveStore } = require('./support/arkts-sqlite.cjs');
 
 test('yuan input converts exactly to cents and validates limits', () => {
   for (const [text, minor] of [['18.50',1850],['0.01',1],['0.29',29],['1.1',110],['9999999.99',999999999]]) {
@@ -165,7 +68,7 @@ test('empty legacy table retains the historical AUTOINCREMENT sequence', async (
   store.db.close();
 });
 test('decimal entry insert, edit, monthly search, statistics and forecast all use cents', async () => {
-  const store = new Store(); await DatabaseSchema.ensure(store); activeStore = store;
+  const store = new Store(); await DatabaseSchema.ensure(store); setActiveStore(store);
   const table = new AccountTable();
   const draft = {id:0,accountType:0,typeText:'foods',amountMinor:Money.parse('18.50'),time:'2026-12-1 星期二'};
   const id = await new Promise(resolve => table.insertData(draft,resolve));
@@ -207,7 +110,7 @@ test('recurring decimal bill confirms once in cents with canonical date', async 
   store.db.close();
 });
 test('month and amount filters retain ascending date/ID order and exclude other years', async () => {
-  const store = new Store(); await DatabaseSchema.ensure(store); activeStore = store;
+  const store = new Store(); await DatabaseSchema.ensure(store); setActiveStore(store);
   for (const row of [
     {id:1,time:'2026-01-03',amount_minor:30}, {id:2,time:'2026-1-2',amount_minor:30},
     {id:3,time:'2026-01-03',amount_minor:30}, {id:4,time:'2026-01-03',amount_minor:50},
@@ -221,7 +124,7 @@ test('month and amount filters retain ascending date/ID order and exclude other 
 });
 test('page search converts yuan text to cents and preserves stale-response protection', () => {
   const source = fs.readFileSync(path.join(root,'pages/MainPage.ets'),'utf8');
-  const methods = source.slice(source.indexOf('  private loadAccounts()'),source.indexOf('  private saveAccount('));
+  const methods = source.slice(source.indexOf('  private loadAccounts()'),source.indexOf('  private async saveAccount('));
   const exports = {};
   const code = ts.transpileModule('export class Page {\n'+methods+'\n}',{
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}
@@ -236,5 +139,5 @@ test('page search converts yuan text to cents and preserves stale-response prote
   page.selectMonth(2027,1); requests[1].callback([{id:2}]); requests[0].callback([{id:1}]);
   assert.equal(page.accounts[0].id,2);
   page.afterSaved({time:'2026-11-01'}); assert.equal(requests[2].month,11); assert.equal(requests[2].isAll,true);
-  page.searchText='1.005'; page.loadAccounts(); assert.equal(requests.length,3); assert.ok(page.message);
+  page.searchText='1.005'; page.loadAccounts(); assert.equal(requests.length,3); assert.ok(page.listError);
 });

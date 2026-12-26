@@ -13,9 +13,8 @@ export class ExpenseForecastService {
     return ForecastCalculator.calculate(await this.repository.read(), asOf, lookback);
   }
 
-  async setExcluded(accountId: number, excluded: boolean, lookback: number): Promise<ForecastReport> {
+  async setExcluded(accountId: number, excluded: boolean): Promise<void> {
     if (!Number.isSafeInteger(accountId) || accountId <= 0) throw new Error('无效账目');
     await this.repository.setExcluded(accountId, excluded);
-    return this.forecast(lookback);
   }
 }
