@@ -42,18 +42,30 @@ struct MainPage {
   private loadAccounts(): void {
     const revision = ++this.listRevision;
     const value = this.searchText.trim();
+    const year = this.statistics.year;
+    const month = this.statistics.month;
+    this.accounts = [];
+    this.selectedAccounts = [];
+    this.isEdit = false;
     this.table.query(Number(value), (accounts: AccountData[]) => {
       if (revision === this.listRevision) this.accounts = accounts;
-    }, value === '');
+    }, value === '', year, month);
+  }
+
+  private selectMonth(year: number, month: number): void {
+    this.statistics.selectMonth(year, month);
+    this.loadAccounts();
   }
 
   private afterSaved(account: AccountData): void {
     this.message = '';
     this.searchText = '';
-    this.loadAccounts();
     const date = LedgerDate.parse(account.time);
-    if (date) this.statistics.selectMonth(date.getFullYear(), date.getMonth() + 1);
-    else this.statistics.refresh();
+    if (date) this.selectMonth(date.getFullYear(), date.getMonth() + 1);
+    else {
+      this.statistics.refresh();
+      this.loadAccounts();
+    }
   }
 
   private saveAccount(insert: boolean, account: AccountData): void {
@@ -101,7 +113,7 @@ struct MainPage {
     this.getUIContext().showDatePickerDialog({
       start: new Date(2000, 0, 1), end: new Date(2100, 11, 31),
       selected: new Date(this.statistics.year, this.statistics.month - 1, 1),
-      onDateAccept: (date: Date) => this.statistics.selectMonth(date.getFullYear(), date.getMonth() + 1)
+      onDateAccept: (date: Date) => this.selectMonth(date.getFullYear(), date.getMonth() + 1)
     });
   }
 
@@ -136,7 +148,7 @@ struct MainPage {
             }
             if (this.message !== '') { Text(this.message).fontSize(12).fontColor('#B42318') }
             Row() {
-              Text('全部账目').fontSize(12).fontColor('#98A2B3')
+              Text('当月账目').fontSize(12).fontColor('#98A2B3')
               Blank()
               if (this.isEdit) {
                 Text('勾选后删除').fontSize(12).fontColor('#667085')

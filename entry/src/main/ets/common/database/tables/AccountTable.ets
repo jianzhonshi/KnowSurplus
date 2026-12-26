@@ -69,11 +69,20 @@ export default class AccountTable {
    * @param amount 查询的金额，如果isAll为false，则精确查询此金额
    * @param callback 回调函数，查询完成后执行
    * @param isAll 是否查询所有数据，默认为true
+   * @param year 可选的记账年份，与month一起传入时限定记录所属月份
+   * @param month 可选的记账月份（1到12），兼容历史未补零日期
    */
-  query(amount: number, callback: (accounts: AccountData[]) => void, isAll: boolean = true) {
+  query(amount: number, callback: (accounts: AccountData[]) => void, isAll: boolean = true,
+    year?: number, month?: number) {
     let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
     if (!isAll) {
       predicates.equalTo('amount', amount);
+    }
+    if (year !== undefined && month !== undefined) {
+      // The trailing hyphen prevents January from matching November or December.
+      predicates.beginWrap().like('time', `${year}-${month}-%`);
+      if (month < 10) predicates.or().like('time', `${year}-0${month}-%`);
+      predicates.endWrap();
     }
     this.accountTable.query(predicates, (resultSet: relationalStore.ResultSet) => {
       let count: number = resultSet.rowCount;
