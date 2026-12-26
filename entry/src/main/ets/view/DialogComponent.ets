@@ -5,6 +5,7 @@ import AccountData from '../viewmodel/AccountData';
 import AccountItem from '../viewmodel/AccountItem';
 import CommonConstants from '../common/constants/CommonConstants';
 import { PayList, EarnList, TextList } from '../viewmodel/AccountList';
+import { LedgerDate } from '../features/ledger/domain/LedgerDate';
 
 
 @CustomDialog
@@ -14,14 +15,13 @@ export struct DialogComponent {
   @Link newAccount: AccountData;
   confirm?: (isInsert: boolean, newAccount: AccountData) => void;
   private scroller: Scroller = new Scroller();
-  private inputAmount = '';
+  @State inputAmount: string = '';
   @State payList: Array<AccountItem> = PayList;
   @State earnList: Array<AccountItem> = EarnList;
   @State bgColor: string = '';
   @State curIndex: number = 0;
   @State curType: string = '';
-  @State selectedDate: Date = new Date();
-  @State inputData : string = '';
+  @State entryDate: string = '';
 
   @Builder
   /**
@@ -54,67 +54,25 @@ export struct DialogComponent {
       color: this.curIndex === index ? $r('app.color.main_color') : Color.White
     })
   }
-  getStringTime(date:Date): string{
-
-    let year  = date.getFullYear();
-    let month = date.getMonth() + 1;
-    let day   = date.getDate();
-    // 周几
-    let week = date.getDay();
-  // 格式化为 YYYY-MM-DD 周几
-    return `${year}-${month}-${day} ${CommonConstants.WEEK_LIST[week]}`;
-    }
-  /**
-   * 显示日期选择对话框
-   * 通过调用DatePickerDialog.show方法，为用户界面弹出一个日期选择器
-   * 用户可以选择或者取消选择一个日期，并且这些操作会有对应的回调函数来处理
-   */
-  showDatePickerDialog() {
-    // 初始化日期选择器，并配置其属性
-    DatePickerDialog.show({
-      // 设置可选日期范围的开始日期
-      start: new Date('2022-1-1'),
-      // 设置可选日期范围的结束日期
-      end: new Date('2050-12-31'),
-      // 设置默认选中的日期
-      selected: this.selectedDate,
-      // 设置是否显示农历日期，此处设置为不显示
-      lunar: false,
-      // 当用户确认选择日期时的回调函数
+  showDatePickerDialog(): void {
+    const selected = LedgerDate.parse(this.entryDate) ?? new Date();
+    this.getUIContext().showDatePickerDialog({
+      start: new Date(2000, 0, 1), end: new Date(2100, 11, 31),
+      selected: selected, lunar: false,
       onDateAccept: (value: Date) => {
-        // 当用户确认选择日期后，更新选中的日期
-        this.selectedDate = value;
-        // 更新输入数据为用户选择的日期字符串
-        this.inputData = this.getStringTime(value);
-        // 打印确认选择的日期信息
-        console.info('DatePickerDialog:onDateAccept()', JSON.stringify(value));
-      },
-      // 当用户取消选择日期时的回调函数
-      onCancel: () => {
-        // 打印取消选择日期的信息
-        console.info('DatePickerDialog:onCancel()');
-      },
-      // 当用户更改选中日期时的回调函数
-      onDateChange: (value: Date) => {
-        // 打印更改后的选中日期信息
-        console.info('DatePickerDialog:onDateChange()', JSON.stringify(value));
+        this.entryDate = LedgerDate.storage(value);
+        // Retain the selection even if the outer dialog re-enters its lifecycle.
+        this.newAccount.time = this.entryDate;
       }
     });
   }
 
-  /**
-   * 准备出现时更新输入金额和当前账户类型
-   *
-   * 该方法在组件即将出现时调用，用于更新组件的内部状态
-   * 主要功能是将新账户对象中的金额和账户类型文本更新到组件的当前状态中
-   */
-  aboutToAppear() {
-    // 将新账户的金额转换为字符串并赋值给输入金额
+  aboutToAppear(): void {
     this.inputAmount = this.newAccount.amount.toString();
-    // 将新账户的账户类型赋值给当前索引
     this.curIndex = this.newAccount.accountType;
-    // 将新账户的类型文本赋值给当前类型
     this.curType = this.newAccount.typeText;
+    this.entryDate = LedgerDate.storage(LedgerDate.parse(this.newAccount.time) ?? new Date());
+    this.newAccount.time = this.entryDate;
   }
 
 
@@ -248,71 +206,58 @@ export struct DialogComponent {
         this.curIndex = index;
       })
 
-      // 创建一个Column组件，用于布局文本和输入框
+      // 标签在左，金额和日期在右，保持每行垂直居中。
       Column() {
-        // 显示一个文本，说明输入框的用途
-        Text($r('app.string.count_text'))
-          .width(CommonConstants.FULL_WIDTH)
-          .fontSize($r('app.float.font_size_MP'))
-          .fontColor(Color.Black)
+        Row() {
+          Text($r('app.string.count_text'))
+            .width(64)
+            .fontSize($r('app.float.font_size_M'))
+            .fontColor(Color.Black)
 
-        // 创建一个嵌套的Column组件，用于布局TextInput
-        Column() {
-          // 提供一个文本输入框，允许用户输入数字
           TextInput({
-            placeholder: $r('app.string.input_text'), // 输入框的提示文本
-            text: this.newAccount.amount === 0 ? this.inputAmount : this.newAccount.amount.toString() // 输入框的默认文本
+            placeholder: $r('app.string.input_text'),
+            text: this.inputAmount
           })
-            .padding({
-              left: CommonConstants.MINIMUM_SIZE,
-              top: CommonConstants.MINIMUM_SIZE,
-              bottom: CommonConstants.MINIMUM_SIZE
-            })
-            .borderRadius(CommonConstants.MINIMUM_SIZE)
-            .backgroundColor(Color.White)
-            .type(InputType.Number)// 设置输入类型为数字
-            .onChange((value: string) => { // 输入值变化时的处理函数
+            .layoutWeight(1)
+            .height(48)
+            .fontSize($r('app.float.font_size_M'))
+            .textAlign(TextAlign.End)
+            .padding({ left: 12, right: 0 })
+            .backgroundColor(Color.Transparent)
+            .type(InputType.Number)
+            .onChange((value: string) => {
               this.inputAmount = value;
             })
-
-
         }
+        .width(CommonConstants.FULL_WIDTH)
+        .height(52)
+        .alignItems(VerticalAlign.Center)
+        .border({ width: { bottom: 0.5 }, color: '#F1F3F5' })
 
-        Text($r('app.string.Time'))
-          .width(CommonConstants.FULL_WIDTH)
-          .fontSize($r('app.float.font_size_MP'))
-          .fontColor(Color.Black)
-        // 创建一个列布局
-        Column() {
-          // 根据条件显示不同的文本内容
-          Text(
-            // 如果inputData为空，则显示格式化后的selectedDate时间，否则显示inputData的内容
-            this.inputData===''?this.getStringTime(this.selectedDate):this.inputData
-          )
-          // 为文本内容添加内边距
-          .padding({
-            // 定义内边距的左、上、下边距为CommonConstants.MINIMUM_SIZE
-            left: CommonConstants.MINIMUM_SIZE,
-            top: CommonConstants.MINIMUM_SIZE,
-            bottom: CommonConstants.MINIMUM_SIZE
-          })
-          // 设置文本内容的圆角
-          .borderRadius(CommonConstants.MINIMUM_SIZE)
-          // 设置文本内容的背景颜色为白色
-          .backgroundColor(Color.White)
-          // 设置点击事件处理函数
-          .onClick(() => {
-            // 当文本被点击时，显示日期选择对话框
-            this.showDatePickerDialog();
-          })
+        Row() {
+          Text($r('app.string.Time'))
+            .width(64)
+            .fontSize($r('app.float.font_size_M'))
+            .fontColor(Color.Black)
+
+          Text(this.entryDate)
+            .layoutWeight(1)
+            .fontSize($r('app.float.font_size_M'))
+            .textAlign(TextAlign.End)
+            .maxLines(1)
         }
-
+        .width(CommonConstants.FULL_WIDTH)
+        .height(52)
+        .alignItems(VerticalAlign.Center)
+        .onClick(() => {
+          this.showDatePickerDialog();
+        })
       }
-      .width(CommonConstants.FULL_WIDTH) // 设置外层Column组件的宽度
+      .width(CommonConstants.FULL_WIDTH)
       .padding({
-        // 设置外层Column组件的外边距
-        left: $r('app.float.edge_size_M'),
-        right: $r('app.float.edge_size_M')
+        left: $r('app.float.font_size_L'),
+        right: $r('app.float.font_size_L'),
+        top: $r('app.float.edge_size_S')
       })
 
       /**
@@ -340,13 +285,12 @@ export struct DialogComponent {
             // 检查输入的金额是否符合正则表达式规则
             let matchValue: Array<string> | null = this.inputAmount.match(regex);
             if (matchValue !== null && matchValue[0] === this.inputAmount) {
-              // 将输入的金额转换为数字并赋值给新账户
-              this.newAccount.amount = Number(this.inputAmount);
-              // 将时间字段设置为当前时间
-              this.newAccount.time = (this.inputData===''?this.getStringTime(this.selectedDate):this.inputData);
-
-              // 如果存在确认回调，则执行确认逻辑，并传入插入标志和新账户对象
-              this.confirm && this.confirm(this.isInsert, this.newAccount);
+              // Submit a fresh draft with the exact date displayed in this form.
+              const account: AccountData = {
+                id: this.newAccount.id, accountType: this.newAccount.accountType,
+                typeText: this.newAccount.typeText, amount: Number(this.inputAmount), time: this.entryDate
+              };
+              this.confirm && this.confirm(this.isInsert, account);
               // 关闭控制器
               this.controller?.close();
             } else {

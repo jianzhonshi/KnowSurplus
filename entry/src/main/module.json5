@@ -3,7 +3,7 @@
     "name": "entry",
     "type": "entry",
     "description": "$string:entry_desc",
-    "mainElement": "entryAbility",
+    "mainElement": "EntryAbility",
     "deviceTypes": [
       "phone",
       "tablet"

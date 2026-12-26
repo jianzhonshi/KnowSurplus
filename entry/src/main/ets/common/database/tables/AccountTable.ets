@@ -3,6 +3,7 @@ import { relationalStore } from '@kit.ArkData';
 import AccountData from '../../../viewmodel/AccountData';
 import CommonConstants from '../../constants/CommonConstants';
 import Rdb from '../Rdb';
+import { LedgerEntryOrder } from '../../../features/ledger/domain/LedgerEntryOrder';
 
 /**
  * 定义了一个管理账户数据的表格类，提供数据的增删改查操作
@@ -16,7 +17,7 @@ export default class AccountTable {
    * 构造函数，初始化表格存储并调用回调函数
    * @param callback 回调函数，获取RdbStore后执行
    */
-  constructor(callback: Function = () => {
+  constructor(callback: () => void = () => {
   }) {
     this.accountTable.getRdbStore(callback);
   }
@@ -25,7 +26,7 @@ export default class AccountTable {
    * 获取RdbStore实例的封装方法
    * @param callback 回调函数，获取RdbStore后执行
    */
-  getRdbStore(callback: Function = () => {
+  getRdbStore(callback: () => void = () => {
   }) {
     this.accountTable.getRdbStore(callback);
   }
@@ -35,7 +36,7 @@ export default class AccountTable {
    * @param account 要插入的账户数据
    * @param callback 回调函数，在数据插入完成后执行
    */
-  insertData(account: AccountData, callback: Function) {
+  insertData(account: AccountData, callback: (id: number) => void) {
     const valueBucket: relationalStore.ValuesBucket = generateBucket(account);
     this.accountTable.insertData(valueBucket, callback);
   }
@@ -45,7 +46,7 @@ export default class AccountTable {
    * @param account 要删除的账户数据
    * @param callback 回调函数，在数据删除完成后执行
    */
-  deleteData(account: AccountData, callback: Function) {
+  deleteData(account: AccountData, callback: (success: boolean) => void) {
     let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
     predicates.equalTo('id', account.id);
     this.accountTable.deleteData(predicates, callback);
@@ -56,7 +57,7 @@ export default class AccountTable {
    * @param account 要更新的账户数据
    * @param callback 回调函数，在数据更新完成后执行
    */
-  updateData(account: AccountData, callback: Function) {
+  updateData(account: AccountData, callback: (success: boolean) => void) {
     const valueBucket: relationalStore.ValuesBucket = generateBucket(account);
     let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
     predicates.equalTo('id', account.id);
@@ -69,7 +70,7 @@ export default class AccountTable {
    * @param callback 回调函数，查询完成后执行
    * @param isAll 是否查询所有数据，默认为true
    */
-  query(amount: number, callback: Function, isAll: boolean = true) {
+  query(amount: number, callback: (accounts: AccountData[]) => void, isAll: boolean = true) {
     let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
     if (!isAll) {
       predicates.equalTo('amount', amount);
@@ -94,7 +95,7 @@ export default class AccountTable {
           result[i] = tmp;
           resultSet.goToNextRow();
         }
-        callback(result);
+        callback(result.sort(LedgerEntryOrder.compare));
       }
     });
   }

@@ -1,0 +1,15 @@
+# Local IDE state and generated build/dependency output.
+.idea/
+.hvigor/
+oh_modules/
+**/oh_modules/
+**/build/
+local.properties
+*.log
+
+# Signing material belongs on the developer's machine.
+sign-config.json5
+*.p12
+*.p7b
+*.cer
+*.csr
