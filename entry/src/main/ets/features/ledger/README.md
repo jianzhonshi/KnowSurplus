@@ -1,6 +1,7 @@
 # 账目展示与统计
 
 - `LedgerDate` 负责解析原有日期字符串及显示格式；编辑弹窗只维护一个日期值，确认时原样写入提交对象。
+- 日期统一存储为 `YYYY-MM-DD`，显示时生成中文日期与星期；`AccountData.amountMinor` 和数据库 `amount_minor` 均为整数分。手动输入与搜索使用公共 `Money` 转换，汇总直接求和分金额，图表和文本仅在展示时换算为元。
 - `LedgerEntryOrder` 将流水按记账日期升序排列，同日按自增 ID 升序（先入库在前）；先解析日期，兼容未补零的历史记录，无效日期排在末尾。全部账目与金额搜索使用同一规则，编辑不改变原有入库顺序。
 - `RdbStatisticsRepository` 使用 SQLite 的 `SUM`、`CASE` 与 `GROUP BY` 汇总月收支、月分类支出和年度各月收支，兼容原数据库未补零日期。
 - `LedgerStatisticsService` 验证查询年月。

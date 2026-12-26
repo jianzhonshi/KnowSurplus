@@ -9,8 +9,9 @@ export class LedgerDate {
   }
 
   static storage(date: Date): string {
-    const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()} ${weekdays[date.getDay()]}`;
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    return `${date.getFullYear()}-${month < 10 ? '0' : ''}${month}-${day < 10 ? '0' : ''}${day}`;
   }
 
   static caption(text: string): string {

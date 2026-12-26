@@ -63,9 +63,6 @@ export class MonthlySchedule {
   }
 
   static ledgerDate(dueDate: string): string {
-    const date = MonthlySchedule.parseDate(dueDate);
-    const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-    // Keep the existing ledger's unpadded month format for its chart filters.
-    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()} ${weekdays[date.getDay()]}`;
+    return MonthlySchedule.dateKey(MonthlySchedule.parseDate(dueDate));
   }
 }

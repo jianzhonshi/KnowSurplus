@@ -22,8 +22,8 @@ export default class CommonConstants {
   static readonly ACCOUNT_TABLE: AccountTable = {
     tableName: 'accountTable',
     sqlCreate: 'CREATE TABLE IF NOT EXISTS accountTable(id INTEGER PRIMARY KEY AUTOINCREMENT, accountType INTEGER, ' +
-      'typeText TEXT, amount INTEGER,time TEXT)',
-    columns: ['id', 'accountType', 'typeText', 'amount', 'time']
+      "typeText TEXT, amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor) = 'integer' AND amount_minor > 0), time TEXT)",
+    columns: ['id', 'accountType', 'typeText', 'amount_minor', 'time']
   };
 
   /**

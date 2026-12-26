@@ -20,15 +20,14 @@ export class RdbForecastRepository implements ForecastRepository {
   }
 
   private async readExpenses(store: relationalStore.RdbStore, source: ForecastSource): Promise<void> {
-    const rows = await store.querySql(`SELECT a.id, a.amount, a.time, a.typeText,
+    const rows = await store.querySql(`SELECT a.id, a.amount_minor, a.time, a.typeText,
       EXISTS(SELECT 1 FROM recurring_bills b WHERE b.account_id = a.id AND b.status = 'confirmed') AS is_recurring,
       EXISTS(SELECT 1 FROM forecast_exclusions e WHERE e.account_id = a.id) AS is_excluded
       FROM accountTable a WHERE a.accountType = 0`);
     try {
       while (rows.goToNextRow()) {
         const date = ForecastCalendar.normalizeLedgerDate(rows.getString(rows.getColumnIndex('time')));
-        const amount = rows.getDouble(rows.getColumnIndex('amount'));
-        const minor = Math.round(amount * 100);
+        const minor = rows.getLong(rows.getColumnIndex('amount_minor'));
         if (date === '' || !Number.isFinite(minor) || !Number.isSafeInteger(minor) || minor <= 0) {
           source.invalidRecords++;
           continue;

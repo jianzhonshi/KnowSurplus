@@ -1,3 +1,5 @@
+import { Money } from '../../utils/Money';
+import { LedgerDate } from '../../../features/ledger/domain/LedgerDate';
 
 import { relationalStore } from '@kit.ArkData';
 import AccountData from '../../../viewmodel/AccountData';
@@ -66,17 +68,17 @@ export default class AccountTable {
 
   /**
    * 查询账户数据
-   * @param amount 查询的金额，如果isAll为false，则精确查询此金额
+   * @param amountMinor 查询的金额（整数分），如果isAll为false，则精确查询此金额
    * @param callback 回调函数，查询完成后执行
    * @param isAll 是否查询所有数据，默认为true
    * @param year 可选的记账年份，与month一起传入时限定记录所属月份
    * @param month 可选的记账月份（1到12），兼容历史未补零日期
    */
-  query(amount: number, callback: (accounts: AccountData[]) => void, isAll: boolean = true,
+  query(amountMinor: number, callback: (accounts: AccountData[]) => void, isAll: boolean = true,
     year?: number, month?: number) {
     let predicates = new relationalStore.RdbPredicates(CommonConstants.ACCOUNT_TABLE.tableName);
     if (!isAll) {
-      predicates.equalTo('amount', amount);
+      predicates.equalTo('amount_minor', amountMinor);
     }
     if (year !== undefined && month !== undefined) {
       // The trailing hyphen prevents January from matching November or December.
@@ -94,12 +96,12 @@ export default class AccountTable {
         const result: AccountData[] = [];
         for (let i = 0; i < count; i++) {
           let tmp: AccountData = {
-            id: 0, accountType: 0, typeText: '', amount: 0, time:''
+            id: 0, accountType: 0, typeText: '', amountMinor: 0, time:''
           };
           tmp.id = resultSet.getDouble(resultSet.getColumnIndex('id'));
           tmp.accountType = resultSet.getDouble(resultSet.getColumnIndex('accountType'));
           tmp.typeText = resultSet.getString(resultSet.getColumnIndex('typeText'));
-          tmp.amount = resultSet.getDouble(resultSet.getColumnIndex('amount'));
+          tmp.amountMinor = resultSet.getLong(resultSet.getColumnIndex('amount_minor'));
           tmp.time= resultSet.getString(resultSet.getColumnIndex('time'));
           result[i] = tmp;
           resultSet.goToNextRow();
@@ -130,9 +132,12 @@ function generateBucket(account: AccountData): relationalStore.ValuesBucket {
   obj.typeText = account.typeText;
 
   // 将账户的金额复制到值桶对象
-  obj.amount = account.amount;
+  Money.validateMinor(account.amountMinor);
+  obj.amount_minor = account.amountMinor;
 
-  obj.time = account.time;
+  const date = LedgerDate.parse(account.time);
+  if (!date) throw new Error('请选择有效的记账日期');
+  obj.time = LedgerDate.storage(date);
 
   // 返回填充了账户信息的值桶对象
   return obj;

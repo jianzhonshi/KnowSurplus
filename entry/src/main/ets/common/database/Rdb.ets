@@ -24,7 +24,7 @@ export default class Rdb {
 
   insertData(data: relationalStore.ValuesBucket, callback: (id: number) => void = () => {}): void {
     this.database.run((store: relationalStore.RdbStore): Promise<number> => store.insert(this.tableName, data))
-      .then(callback).catch((error: Error) => Logger.error('Insert failed', error.message));
+      .then(callback).catch((error: Error) => { Logger.error('Insert failed', error.message); callback(-1); });
   }
 
   deleteData(predicates: relationalStore.RdbPredicates, callback: (success: boolean) => void = () => {}): void {

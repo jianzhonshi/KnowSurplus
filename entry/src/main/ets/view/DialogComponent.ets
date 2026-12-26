@@ -1,3 +1,4 @@
+import { Money } from '../common/utils/Money';
 
 
 import { promptAction } from '@kit.ArkUI';
@@ -68,7 +69,7 @@ export struct DialogComponent {
   }
 
   aboutToAppear(): void {
-    this.inputAmount = this.newAccount.amount.toString();
+    this.inputAmount = this.newAccount.amountMinor > 0 ? Money.format(this.newAccount.amountMinor) : '';
     this.curIndex = this.newAccount.accountType;
     this.curType = this.newAccount.typeText;
     this.entryDate = LedgerDate.storage(LedgerDate.parse(this.newAccount.time) ?? new Date());
@@ -224,7 +225,7 @@ export struct DialogComponent {
             .textAlign(TextAlign.End)
             .padding({ left: 12, right: 0 })
             .backgroundColor(Color.Transparent)
-            .type(InputType.Number)
+            .type(InputType.NUMBER_DECIMAL)
             .onChange((value: string) => {
               this.inputAmount = value;
             })
@@ -240,7 +241,7 @@ export struct DialogComponent {
             .fontSize($r('app.float.font_size_M'))
             .fontColor(Color.Black)
 
-          Text(this.entryDate)
+          Text(LedgerDate.caption(this.entryDate))
             .layoutWeight(1)
             .fontSize($r('app.float.font_size_M'))
             .textAlign(TextAlign.End)
@@ -280,22 +281,16 @@ export struct DialogComponent {
           if (this.newAccount.typeText === '' || this.curIndex !== this.newAccount.accountType) {
             promptAction.showToast({ message: CommonConstants.TOAST_TEXT_1, bottom: CommonConstants.PROMPT_BOTTOM });
           } else {
-            // 创建一个正则表达式来匹配有效的金额输入
-            let regex: RegExp = new RegExp('[1-9][0-9]*');
-            // 检查输入的金额是否符合正则表达式规则
-            let matchValue: Array<string> | null = this.inputAmount.match(regex);
-            if (matchValue !== null && matchValue[0] === this.inputAmount) {
-              // Submit a fresh draft with the exact date displayed in this form.
+            try {
+              const minor = Money.parse(this.inputAmount);
               const account: AccountData = {
                 id: this.newAccount.id, accountType: this.newAccount.accountType,
-                typeText: this.newAccount.typeText, amount: Number(this.inputAmount), time: this.entryDate
+                typeText: this.newAccount.typeText, amountMinor: minor, time: this.entryDate
               };
               this.confirm && this.confirm(this.isInsert, account);
-              // 关闭控制器
               this.controller?.close();
-            } else {
-              // 如果输入的金额不符合规则，则显示提示信息
-              promptAction.showToast({ message: CommonConstants.TOAST_TEXT_2, bottom: CommonConstants.PROMPT_BOTTOM });
+            } catch (error) {
+              promptAction.showToast({ message: (error as Error).message, bottom: CommonConstants.PROMPT_BOTTOM });
             }
           }
         })

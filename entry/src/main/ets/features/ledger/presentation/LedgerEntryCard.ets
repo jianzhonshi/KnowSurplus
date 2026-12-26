@@ -19,7 +19,7 @@ export struct LedgerEntryCard {
         if (this.editing) {
           Toggle({ type: ToggleType.Checkbox }).onChange((value: boolean) => this.onSelect(value))
         } else {
-          Text(`${this.account.accountType === 0 ? '−' : '+'}${Money.format(Math.round(this.account.amount * 100))}`)
+          Text(`${this.account.accountType === 0 ? '−' : '+'}${Money.format(this.account.amountMinor)}`)
             .fontSize(16).fontWeight(FontWeight.Medium)
             .fontColor(this.account.accountType === 0 ? '#D04A35' : '#067647')
         }

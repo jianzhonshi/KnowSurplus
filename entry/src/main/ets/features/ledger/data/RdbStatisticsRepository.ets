@@ -7,7 +7,7 @@ const LEDGER_CTE = `WITH ledger AS (
   SELECT accountType, typeText,
     CAST(substr(time, 1, 4) AS INTEGER) AS year,
     CAST(substr(time, 6, instr(substr(time, 6), '-') - 1) AS INTEGER) AS month,
-    CAST(ROUND(amount * 100) AS INTEGER) AS minor
+    amount_minor AS minor
   FROM accountTable WHERE accountType IN (0, 1)
 ) `;
 

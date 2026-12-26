@@ -1,5 +1,6 @@
 import { relationalStore } from '@kit.ArkData';
 import CommonConstants from '../constants/CommonConstants';
+import { LedgerMigrationV1 } from './LedgerMigrationV1';
 
 export class DatabaseSchema {
   static async ensure(store: relationalStore.RdbStore): Promise<void> {
@@ -23,6 +24,16 @@ export class DatabaseSchema {
       await store.executeSql('CREATE INDEX IF NOT EXISTS idx_recurring_bills_status_due ON recurring_bills(status, due_date)');
       await store.executeSql('CREATE INDEX IF NOT EXISTS idx_recurring_bills_account ON recurring_bills(account_id, status)');
       await store.executeSql('CREATE TABLE IF NOT EXISTS forecast_exclusions (account_id INTEGER PRIMARY KEY)');
+      await store.executeSql('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)');
+      const versions = await store.querySql('SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations');
+      let version = 0;
+      try { if (versions.goToFirstRow()) version = versions.getLong(0); }
+      finally { versions.close(); }
+      if (version > 1) throw new Error('数据库版本高于当前应用，请使用更新版本');
+      if (version < 1) {
+        await LedgerMigrationV1.apply(store);
+        await store.insert('schema_migrations', { version: 1 });
+      }
       store.commit();
     } catch (error) {
       store.rollBack();

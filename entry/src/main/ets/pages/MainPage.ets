@@ -1,3 +1,4 @@
+import { Money } from '../common/utils/Money';
 import AccountTable from '../common/database/tables/AccountTable';
 import AccountData from '../viewmodel/AccountData';
 import { DialogComponent } from '../view/DialogComponent';
@@ -20,7 +21,7 @@ struct MainPage {
   @State private isInsert: boolean = true;
   @State private currentIndex: number = 0;
   @State private message: string = '';
-  @State private newAccount: AccountData = { id: 0, accountType: 0, typeText: '', amount: 0, time: '' };
+  @State private newAccount: AccountData = { id: 0, accountType: 0, typeText: '', amountMinor: 0, time: '' };
   @State private statistics: LedgerStatisticsViewModel = new LedgerStatisticsViewModel(createLedgerStatisticsService());
   private table: AccountTable = new AccountTable();
   private selectedAccounts: AccountData[] = [];
@@ -47,7 +48,10 @@ struct MainPage {
     this.accounts = [];
     this.selectedAccounts = [];
     this.isEdit = false;
-    this.table.query(Number(value), (accounts: AccountData[]) => {
+    let amountMinor = 0;
+    try { if (value !== '') amountMinor = Money.parse(value); }
+    catch (error) { this.message = (error as Error).message; return; }
+    this.table.query(amountMinor, (accounts: AccountData[]) => {
       if (revision === this.listRevision) this.accounts = accounts;
     }, value === '', year, month);
   }
@@ -70,7 +74,7 @@ struct MainPage {
 
   private saveAccount(insert: boolean, account: AccountData): void {
     if (insert) {
-      this.table.insertData(account, (id: number) => { if (id > 0) this.afterSaved(account); });
+      this.table.insertData(account, (id: number) => { if (id > 0) this.afterSaved(account); else this.message = '保存失败，请重试'; });
     } else {
       this.table.updateData(account, (success: boolean) => {
         if (success) this.afterSaved(account);
@@ -82,13 +86,13 @@ struct MainPage {
   private editAccount(account: AccountData): void {
     this.isInsert = false;
     this.newAccount = { id: account.id, accountType: account.accountType,
-      typeText: account.typeText, amount: account.amount, time: account.time };
+      typeText: account.typeText, amountMinor: account.amountMinor, time: account.time };
     this.dialog.open();
   }
 
   private createAccount(): void {
     this.isInsert = true;
-    this.newAccount = { id: 0, accountType: 0, typeText: '', amount: 0, time: LedgerDate.storage(new Date()) };
+    this.newAccount = { id: 0, accountType: 0, typeText: '', amountMinor: 0, time: LedgerDate.storage(new Date()) };
     this.dialog.open();
   }
 
@@ -142,7 +146,7 @@ struct MainPage {
             Search({ value: this.searchText, placeholder: '按金额搜索' })
               .searchButton('搜索').height(44).backgroundColor(Color.White).borderRadius(22)
               .onChange((value: string) => this.searchText = value)
-              .onSubmit(() => this.loadAccounts()).margin({ left: 12, right: 12, top: 4 })
+              .onSubmit(() => { this.message = ''; this.loadAccounts(); }).margin({ left: 12, right: 12, top: 4 })
             if (this.statistics.errorMessage !== '') {
               Text(this.statistics.errorMessage).fontSize(12).fontColor('#B42318')
             }
@@ -162,7 +166,7 @@ struct MainPage {
                       onEdit: () => this.editAccount(account),
                       onSelect: (selected: boolean) => this.selectAccount(account, selected) })
                   }
-                }, (account: AccountData) => `${account.id}:${account.time}:${account.amount}:${account.typeText}`)
+                }, (account: AccountData) => `${account.id}:${account.time}:${account.amountMinor}:${account.typeText}`)
               }.width('100%').borderRadius(18).backgroundColor(Color.White).clip(true)
               // Keep the final entry reachable above the floating button without shrinking the list viewport.
               .contentEndOffset(72)
