@@ -1,4 +1,6 @@
 import { Money } from '../common/utils/Money';
+import { createVoiceViewModel } from '../features/voice/VoiceModule';
+import { VoiceViewModel } from '../features/voice/presentation/VoiceViewModel';
 import { AssistantWorkspace } from '../features/assistant/presentation/AssistantWorkspace';
 import { createAnalysisViewModel } from '../features/analysis/AnalysisModule';
 import { AnalysisViewModel } from '../features/analysis/presentation/AnalysisViewModel';
@@ -22,6 +24,7 @@ import { LedgerStatisticsPanel } from '../features/ledger/presentation/LedgerSta
 struct MainPage {
   @State private accounts: AccountData[] = [];
   @State private assistant: AssistantViewModel = createAssistantViewModel();
+  @State private voice: VoiceViewModel = createVoiceViewModel();
   @State private analysis: AnalysisViewModel = createAnalysisViewModel();
   @State private searchText: string = '';
   @State private isEdit: boolean = false;
@@ -256,7 +259,7 @@ struct MainPage {
         .tabBar(this.tab('周期账单', 2, 'ic_01_off.svg', 'ic_01_on.svg'))
       TabContent() { if (this.currentIndex === 3) { ForecastPanel() } }
         .tabBar(this.tab('支出预测', 3, 'ic_02_off.svg', 'ic_02_on.svg'))
-      TabContent() { if (this.currentIndex === 4) { AssistantWorkspace({ ledger: this.assistant, analysis: this.analysis }) } }
+      TabContent() { if (this.currentIndex === 4) { AssistantWorkspace({ ledger: this.assistant, analysis: this.analysis, voice: this.voice }) } }
         .tabBar(this.tab('AI助手', 4, 'ic_01_off.svg', 'ic_01_on.svg'))
     }.width('100%').height('100%').vertical(false).scrollable(false).backgroundColor('#F1F3F5')
     .padding({ bottom: 28 }).divider({ strokeWidth: 0.5, color: '#0D182431' })

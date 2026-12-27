@@ -1,0 +1,159 @@
+import { VoiceClock, VoiceEngine, VoiceListener, VoicePlatform, VoiceCancellation } from '../domain/VoicePorts';
+import { VoiceLifecycle } from '../VoiceLifecycle';
+
+@Observed
+export class VoiceViewModel implements VoiceCancellation {
+  phase: string = 'idle';
+  transcript: string = '';
+  message: string = '';
+  private platform: VoicePlatform;
+  private clock: VoiceClock;
+  private engine?: VoiceEngine;
+  private revision: number = 0;
+  private sessionId: string = '';
+  private timer: number = -1;
+  private committed: string = '';
+  private lastFinal: string = '';
+  private interimSinceFinal: boolean = false;
+
+  constructor(platform: VoicePlatform, clock: VoiceClock) {
+    this.platform = platform;
+    this.clock = clock;
+  }
+
+  get active(): boolean { return this.phase !== 'idle'; }
+
+  async start(): Promise<void> {
+    if (this.active || this.transcript.trim() !== '') return;
+    this.message = '';
+    if (!this.platform.supported()) {
+      this.message = '此设备不支持系统语音识别，请使用文字输入。';
+      return;
+    }
+    const revision = ++this.revision;
+    const id = `voice_${Date.now()}_${revision}`;
+    this.sessionId = id;
+    this.committed = '';
+    this.lastFinal = '';
+    this.interimSinceFinal = false;
+    this.phase = 'permission';
+    VoiceLifecycle.activate(this);
+    try {
+      const granted = await this.platform.authorize();
+      if (!this.current(revision, id)) return;
+      if (!granted) {
+        this.fail('未获得麦克风权限。可在系统设置中授权后重试，也可继续文字输入。');
+        return;
+      }
+      this.phase = 'preparing';
+      this.deadline(15000, () => this.fail('语音服务启动超时，请重试或使用文字输入。'));
+      const listener: VoiceListener = {
+        onStart: (sessionId: string) => {
+          if (!this.current(revision, sessionId) || this.phase !== 'preparing') return;
+          this.phase = 'listening';
+          this.message = '正在聆听普通话，最多 55 秒。说完请点击结束。';
+          this.deadline(55000, () => this.finish());
+        },
+        onResult: (sessionId: string, text: string, isFinal: boolean) => {
+          if (!this.current(revision, sessionId)) return;
+          const value = text.trim();
+          if (value === '') return;
+          if (isFinal) {
+            if (value !== this.lastFinal || this.interimSinceFinal) this.committed += value;
+            this.lastFinal = value;
+            this.interimSinceFinal = false;
+            this.transcript = this.committed;
+          } else {
+            this.interimSinceFinal = true;
+            this.transcript = this.committed + value;
+          }
+          if (this.transcript.length > 2000) {
+            this.transcript = this.transcript.substring(0, 2000);
+            this.fail('识别文字超过 2000 字，已停止并仅保留前 2000 字，请核对。');
+          }
+        },
+        onComplete: (sessionId: string) => {
+          if (!this.current(revision, sessionId)) return;
+          this.message = this.transcript.trim() === '' ? '没有识别到文字，请重试或直接输入。' : '识别结束，请核对文字后加入输入框。';
+          this.close();
+        },
+        onError: (sessionId: string, code: number) => {
+          if (this.current(revision, sessionId)) this.fail(`语音识别失败（${code}）。请核对已有文字，或清除后重试。`);
+        }
+      };
+      const engine = await this.platform.create(listener);
+      if (!this.current(revision, id)) { this.shutdown(engine); return; }
+      this.engine = engine;
+      engine.start(id);
+    } catch (error) {
+      if (this.current(revision, id)) this.fail('无法启动系统语音识别，请检查权限、系统语音服务后重试，或使用文字输入。');
+    }
+  }
+
+  finish(): void {
+    if (this.phase !== 'listening' || !this.engine) return;
+    this.phase = 'finishing';
+    this.message = '正在结束录音并整理识别结果…';
+    this.deadline(8000, () => this.fail('等待识别结果超时，已停止录音。请核对已有文字。'));
+    try { this.engine.finish(this.sessionId); }
+    catch (error) { this.fail('结束识别失败，已停止录音。请核对已有文字。'); }
+  }
+
+  cancel(message: string = '已取消本次语音录入。'): void {
+    if (!this.active) return;
+    this.close();
+    this.transcript = '';
+    this.message = message;
+  }
+
+  discard(): void {
+    if (this.active) return;
+    this.transcript = '';
+    this.message = '';
+  }
+
+  edit(value: string): void { if (!this.active) this.transcript = value.substring(0, 2000); }
+
+  appendTo(existing: string): string {
+    if (this.active || this.transcript.trim() === '') return existing;
+    const result = existing.trim() === '' ? this.transcript.trim() : `${existing}\n${this.transcript.trim()}`;
+    if (result.length > 2000) {
+      this.message = '合并后超过 2000 字，请先缩短输入；识别文字已保留。';
+      return existing;
+    }
+    this.discard();
+    this.message = '已加入输入框，核对后点击解析；确认卡片后才入账。';
+    return result;
+  }
+
+  private current(revision: number, id: string): boolean {
+    return this.active && this.revision === revision && this.sessionId === id;
+  }
+
+  private deadline(milliseconds: number, callback: () => void): void {
+    if (this.timer !== -1) this.clock.clear(this.timer);
+    const revision = this.revision;
+    this.timer = this.clock.after(milliseconds, () => { if (revision === this.revision && this.active) callback(); });
+  }
+
+  private fail(message: string): void { this.message = message; this.close(); }
+
+  private close(): void {
+    const engine = this.engine;
+    const id = this.sessionId;
+    ++this.revision; // Invalidate callbacks before releasing native resources.
+    this.phase = 'idle';
+    this.engine = undefined;
+    if (this.timer !== -1) this.clock.clear(this.timer);
+    this.timer = -1;
+    VoiceLifecycle.release(this);
+    if (engine) {
+      try { engine.cancel(id); } catch (error) { /* May already be complete. */ }
+      this.shutdown(engine);
+    }
+  }
+
+  private shutdown(engine: VoiceEngine): void {
+    try { engine.shutdown(); } catch (error) { /* Already released by the system. */ }
+  }
+}

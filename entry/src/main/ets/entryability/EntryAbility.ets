@@ -5,10 +5,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { DatabaseConnection } from '../common/database/DatabaseConnection';
 import { createRecurringBillingService } from '../features/recurring/RecurringModule';
+import { HarmonyVoicePlatform } from '../features/voice/data/HarmonyVoicePlatform';
+import { VoiceLifecycle } from '../features/voice/VoiceLifecycle';
 
 export default class entryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     DatabaseConnection.shared().configure(this.context);
+    HarmonyVoicePlatform.configure(this.context);
     hilog.isLoggable(0x0000, 'testTag', hilog.LogLevel.INFO);
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onCreate');
     hilog.info(0x0000, 'testTag', '%{public}s', 'want param:' + JSON.stringify(want) ?? '');
@@ -16,6 +19,7 @@ export default class entryAbility extends UIAbility {
   }
 
   onDestroy(): void | Promise<void> {
+    VoiceLifecycle.stop();
     hilog.isLoggable(0x0000, 'testTag', hilog.LogLevel.INFO);
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onDestroy');
   }
@@ -37,6 +41,7 @@ export default class entryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    VoiceLifecycle.stop();
     // Main window is destroyed, release UI related resources
     hilog.isLoggable(0x0000, 'testTag', hilog.LogLevel.INFO);
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onWindowStageDestroy');
@@ -52,6 +57,7 @@ export default class entryAbility extends UIAbility {
   }
 
   onBackground(): void {
+    VoiceLifecycle.stop();
     // Ability has back to background
     hilog.isLoggable(0x0000, 'testTag', hilog.LogLevel.INFO);
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onBackground');

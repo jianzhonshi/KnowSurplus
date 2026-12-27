@@ -1,5 +1,6 @@
 {
   "string": [
+    { "name": "microphone_reason", "value": "To recognize your spoken bookkeeping entries when you start voice input." },
     {
       "name": "entry_desc",
       "value": "description"

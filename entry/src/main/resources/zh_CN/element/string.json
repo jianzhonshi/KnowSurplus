@@ -1,5 +1,6 @@
 {
   "string": [
+    { "name": "microphone_reason", "value": "用于在您主动开始语音录入时，识别口述的记账内容。" },
     {
       "name": "entry_desc",
       "value": "description"

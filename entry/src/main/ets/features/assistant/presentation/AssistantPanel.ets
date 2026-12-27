@@ -1,10 +1,13 @@
 import { AssistantDraft } from '../domain/AssistantModels';
 import { AssistantViewModel } from './AssistantViewModel';
 import { AssistantDraftCard } from './AssistantDraftCard';
+import { VoiceViewModel } from '../../voice/presentation/VoiceViewModel';
+import { VoiceInputPanel } from '../../voice/presentation/VoiceInputPanel';
 
 @Component
 export struct AssistantPanel {
   @ObjectLink model: AssistantViewModel;
+  @ObjectLink voice: VoiceViewModel;
   @State private serverUrl: string = '';
   @State private accessToken: string = '';
   @State private settingsVisible: boolean = false;
@@ -18,7 +21,7 @@ export struct AssistantPanel {
   build() {
     Column({ space: 10 }) {
       Row() {
-        Text('文字 AI 记账').fontSize(23).fontWeight(FontWeight.Bold).layoutWeight(1)
+        Text('AI 记账').fontSize(23).fontWeight(FontWeight.Bold).layoutWeight(1)
         Button('连接设置').fontSize(12).enabled(!this.model.busy).onClick(() => this.settingsVisible = !this.settingsVisible)
       }.width('100%')
       Scroll() {
@@ -35,10 +38,11 @@ export struct AssistantPanel {
           }
           Text('点击解析会将本次文字和参考日期发送至你配置的服务端，由 DeepSeek 提取账目信息；不上传已有流水。请核对卡片，确认后才保存。')
             .fontSize(12).fontColor('#667085').width('100%')
+          VoiceInputPanel({ voice: this.voice, ledger: this.model })
           TextArea({ text: this.model.text, placeholder: '例如：昨天午饭十八块五，今天打车二十元' })
             .height(112).maxLength(2000).enabled(!this.model.busy)
             .onChange((value: string) => this.model.text = value)
-          Button(this.model.busy ? '处理中…' : '解析为待确认账目').width('100%').enabled(!this.model.busy)
+          Button(this.model.busy ? '处理中…' : '解析为待确认账目').width('100%').enabled(!this.model.busy && !this.voice.active)
             .onClick(() => this.model.parse())
           if (this.model.errorMessage !== '') {
             Text(this.model.errorMessage).fontSize(13).fontColor('#B42318').width('100%')
