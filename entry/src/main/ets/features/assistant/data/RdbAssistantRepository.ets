@@ -2,8 +2,9 @@ import { relationalStore } from '@kit.ArkData';
 import { DatabaseConnection } from '../../../common/database/DatabaseConnection';
 import { AssistantConnection, AssistantRepository, AssistantSession } from '../domain/AssistantModels';
 import { AssistantValidation } from '../domain/AssistantValidation';
+import { AnalysisSettings } from '../../analysis/domain/AnalysisModels';
 
-export class RdbAssistantRepository implements AssistantRepository {
+export class RdbAssistantRepository implements AssistantRepository, AnalysisSettings {
   private database: DatabaseConnection;
   constructor(database: DatabaseConnection) { this.database = database; }
 

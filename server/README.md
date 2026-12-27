@@ -26,7 +26,7 @@ python -m server.app --host 127.0.0.1 --port 8765
 hdc -t 127.0.0.1:5555 rport tcp:8765 tcp:8765
 ```
 
-如果设备地址不同，先用 `hdc list targets -v` 查看。应用底部“AI记账”→“连接设置”，服务地址填 `http://127.0.0.1:8765`。此地址通过反向端口连接电脑上的服务，不是直接寻找手机上的 Python 进程。SDK 或模拟器不支持反向端口时，使用部署后的 HTTPS 服务地址。
+如果设备地址不同，先用 `hdc list targets -v` 查看。应用底部“AI助手”→“文字记账”→“连接设置”，服务地址填 `http://127.0.0.1:8765`。此地址通过反向端口连接电脑上的服务，不是直接寻找手机上的 Python 进程。SDK 或模拟器不支持反向端口时，使用部署后的 HTTPS 服务地址。
 
 远程部署应置于 HTTPS 反向代理之后，并配置 `KNOWSURPLUS_TOKEN`，客户端填写相同的“服务访问令牌”。这是访问本项目服务的令牌，不是 DeepSeek 模型密钥。服务默认只监听本机；绑定其他网卡时未配置令牌会拒绝启动。客户端只接受远程 HTTPS，HTTP 仅允许回环地址用于联调。客户端连接配置保存在本地应用数据库，勿将数据库中的访问令牌作为模型密钥使用。
 
@@ -61,4 +61,23 @@ python -m server.tests.smoke_http
 
 Node 测试需 Node 22.13+，设置 `DEVECO_SDK_HOME`。最后一条命令在同一进程树启动本机模型桩和 HTTP 服务，执行实际 ArkTS 网关到 Python 服务再到 SQLite 入库的完整联调，然后关闭测试服务。使用 8765、8766 端口，测试前请停止占用这些端口的其他服务。
 
-模型桩仅用于测试，响应和客户端会明确标记 `test`，不声称调用了 DeepSeek。当前环境没有配置真实 DeepSeek 密钥，因此真实付费模型调用尚未验收。模拟器当前离线，新增页面的设备交互和本机 HDC 端口转发也尚未验收。模型配置后应实际验证单笔／多笔、相对日期、信息缺失及中文金额，并核对卡片后再保存。
+模型桩仅用于测试，响应和客户端会明确标记 `test`，不声称调用了 DeepSeek。已用本机配置的真实密钥验证合成文字记账与消费分析请求；密钥不随仓库分发。模拟器当前离线，新增页面的设备交互和本机 HDC 端口转发尚未验收。仍需核对真实输入生成的卡片后再保存。
+
+## AI 消费分析接口
+
+- `POST /v1/analysis/plan`：沿用文字记账的 `text`、`referenceDate`、`requestId` 请求结构，返回受限查询条件。客户端独立校验后在本地查询；模型不能提供可执行 SQL。
+- `POST /v1/analysis/explain`：上述结构另加 `facts`（查询条件、完整匹配笔数、整数分总额、分类和逐月汇总）。服务端只接受白名单汇总字段，核对合计后要求模型选择已核验结论和建议；不接受模型编造的新金额或新结论。
+
+页面会展示当前范围和筛选条件；单笔相关记录只在本地显示。用户单独点击生成解读后才发送汇总，已有流水／备注不会自动上传。无数据不请求解读。连接配置、鉴权与日志规则同文字解析接口。服务更新后需重启原来的 `python -m server.app` 进程才能提供新路由。
+
+新增测试：
+
+```powershell
+node --test tests/analysis.test.cjs
+python -m unittest server.tests.test_analysis -v
+python -m server.tests.smoke_analysis
+# 显式真实模型验证：仅发送测试内存库的合成数据，会调用模型 API。
+python -m server.tests.smoke_analysis --live
+```
+
+完整范围与限制见[消费分析模块](../entry/src/main/ets/features/analysis/README.md)和[验收记录](../docs/validation-ai-analysis.md)。

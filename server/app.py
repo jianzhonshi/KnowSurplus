@@ -156,11 +156,11 @@ date必须是2000至2100年的YYYY-MM-DD或空字符串。note简要保留用途
 JSON格式示例：{{"entries":[{{"accountType":0,"category":"foods","amountText":"18.50","date":"{reference}","note":"午饭"}}],"warnings":[]}}'''
 
 
-def parse_with_deepseek(config: Config, text: str, reference: str, request_id: str) -> dict:
+def model_json(config: Config, system: str, text: str) -> dict:
     if not config.api_key:
         raise ServiceError(503, 'MODEL_NOT_CONFIGURED', '服务端尚未配置 DEEPSEEK_API_KEY，请先在 server/.env 中配置')
     body = {'model': config.model, 'messages': [
-        {'role': 'system', 'content': system_prompt(reference)}, {'role': 'user', 'content': text}],
+        {'role': 'system', 'content': system}, {'role': 'user', 'content': text}],
         'response_format': {'type': 'json_object'}, 'thinking': {'type': 'disabled'},
         'max_tokens': 4096, 'stream': False}
     request = Request(config.base_url.rstrip('/') + '/chat/completions',
@@ -178,7 +178,7 @@ def parse_with_deepseek(config: Config, text: str, reference: str, request_id: s
         content = choices[0].get('message', {}).get('content')
         if not isinstance(content, str) or not content.strip():
             raise ServiceError(502, 'EMPTY_MODEL_OUTPUT', '模型未返回有效结果，请重新解析')
-        return sanitize_result(json.loads(content), request_id, config.mode)
+        return json.loads(content)
     except HTTPError as exc:
         messages = {401: 'DeepSeek 密钥无效，请检查服务端配置', 402: 'DeepSeek 余额不足',
                     429: 'DeepSeek 请求繁忙，请稍后重试'}
@@ -189,6 +189,10 @@ def parse_with_deepseek(config: Config, text: str, reference: str, request_id: s
         raise ServiceError(502, 'MODEL_UNREACHABLE', '无法连接模型服务，请检查服务端网络') from None
     except (ValueError, TypeError, KeyError, AttributeError):
         raise ServiceError(502, 'INVALID_MODEL_OUTPUT', '模型返回格式不正确，请重新解析') from None
+
+
+def parse_with_deepseek(config: Config, text: str, reference: str, request_id: str) -> dict:
+    return sanitize_result(model_json(config, system_prompt(reference), text), request_id, config.mode)
 
 
 class ParseServer(ThreadingHTTPServer):
@@ -229,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         acquired = False
         try:
-            if self.path != '/v1/ledger/parse':
+            if self.path not in ('/v1/ledger/parse', '/v1/analysis/plan', '/v1/analysis/explain'):
                 raise ServiceError(404, 'NOT_FOUND', '接口不存在')
             if not self.authorized():
                 raise ServiceError(401, 'UNAUTHORIZED', '服务访问令牌不正确')
@@ -250,7 +254,14 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, UnicodeError):
                 raise ServiceError(400, 'INVALID_JSON', 'JSON 内容无效') from None
             text, reference, request_id = validate_request(payload)
-            result = parse_with_deepseek(self.server.config, text, reference, request_id)
+            if self.path == '/v1/ledger/parse':
+                result = parse_with_deepseek(self.server.config, text, reference, request_id)
+            elif self.path == '/v1/analysis/plan':
+                from server.analysis import plan_with_deepseek
+                result = plan_with_deepseek(self.server.config, text, reference, request_id)
+            else:
+                from server.analysis import explain_with_deepseek
+                result = explain_with_deepseek(self.server.config, text, reference, request_id, payload.get('facts'))
             self.send_json(200, result)
         except ServiceError as exc:
             self.send_json(exc.status, {'error': {'code': exc.code, 'message': exc.message}})
