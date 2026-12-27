@@ -103,6 +103,8 @@ export default class AccountTable {
           tmp.typeText = resultSet.getString(resultSet.getColumnIndex('typeText'));
           tmp.amountMinor = resultSet.getLong(resultSet.getColumnIndex('amount_minor'));
           tmp.time= resultSet.getString(resultSet.getColumnIndex('time'));
+          tmp.note = resultSet.getString(resultSet.getColumnIndex('note'));
+          tmp.source = resultSet.getString(resultSet.getColumnIndex('source'));
           result[i] = tmp;
           resultSet.goToNextRow();
         }
@@ -138,6 +140,14 @@ function generateBucket(account: AccountData): relationalStore.ValuesBucket {
   const date = LedgerDate.parse(account.time);
   if (!date) throw new Error('请选择有效的记账日期');
   obj.time = LedgerDate.storage(date);
+  if (account.note !== undefined) {
+    if (account.note.length > 200) throw new Error('备注不能超过 200 字');
+    obj.note = account.note;
+  }
+  if (account.source !== undefined) {
+    if (account.source !== 'manual' && account.source !== 'assistant' && account.source !== 'recurring') throw new Error('账目来源无效');
+    obj.source = account.source;
+  }
 
   // 返回填充了账户信息的值桶对象
   return obj;

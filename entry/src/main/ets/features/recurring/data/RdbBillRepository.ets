@@ -67,7 +67,7 @@ export class RdbBillRepository implements BillRepository {
       }
       const accountId = await store.insert('accountTable', {
         accountType: 0, typeText: bill.category,
-        amount_minor: bill.amountMinor, time: MonthlySchedule.ledgerDate(bill.dueDate)
+        amount_minor: bill.amountMinor, time: MonthlySchedule.ledgerDate(bill.dueDate), source: 'recurring'
       });
       if (accountId <= 0) {
         throw new Error('入账失败，账单仍保持待确认状态');

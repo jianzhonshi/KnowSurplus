@@ -26,7 +26,7 @@ test('legacy migration preserves cents, IDs, invalid date text, links and delete
     { id:2,amount_minor:1850,time:'2026-12-01' }, { id:4,amount_minor:29,time:'2026-12-03' },
     { id:6,amount_minor:100000,time:'2026-11-01' }, { id:9,amount_minor:2500,time:'bad historical date' }]);
   assert.equal(await store.insert('accountTable', { accountType:0,typeText:'foods',amount_minor:1,time:'2026-12-04' }),51);
-  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,1);
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,2);
   store.db.close();
 });
 test('reopening the same file never converts amounts a second time', async () => {

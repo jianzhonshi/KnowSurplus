@@ -1,0 +1,64 @@
+# DeepSeek 文字记账服务
+
+Python 3.11+，仅使用标准库，不需要额外安装依赖。客户端只调用此服务；DeepSeek 密钥只存放在服务端。默认调用 `https://api.deepseek.com/chat/completions`，模型标识为 `deepseek-flash`，对应 DeepSeek V4.1 Flash。模型名称和服务地址可以在服务端配置。
+
+官方依据：[模型标识](https://api-docs.deepseek.com/quick_start/pricing/)、[JSON 输出](https://api-docs.deepseek.com/guides/json_mode/)、[思考模式开关](https://api-docs.deepseek.com/guides/thinking_mode/)。请求启用 JSON 输出、关闭思考模式并限制输出长度；不读取或返回模型的 reasoning 内容。
+
+## 启动
+
+在项目根目录执行：
+
+```powershell
+Copy-Item server/.env.example server/.env
+# 在本机编辑 server/.env，填写 DEEPSEEK_API_KEY
+python -m server.app --host 127.0.0.1 --port 8765
+```
+
+`server/.env` 已被 Git 忽略。不要把密钥放进 ArkTS、截图或提交记录。环境变量优先于 `.env`。未配置密钥时服务仍可启动，解析请求会明确返回配置缺失；不会使用其他模型或规则解析替代。
+
+本机检查：`GET http://127.0.0.1:8765/health`。健康检查返回模型名称、是否配置、运行模式，不返回密钥。
+
+## 鸿蒙模拟器连接
+
+模拟器连接 HDC 后，使用 DevEco SDK 自带的 `hdc` 执行：
+
+```powershell
+hdc -t 127.0.0.1:5555 rport tcp:8765 tcp:8765
+```
+
+如果设备地址不同，先用 `hdc list targets -v` 查看。应用底部“AI记账”→“连接设置”，服务地址填 `http://127.0.0.1:8765`。此地址通过反向端口连接电脑上的服务，不是直接寻找手机上的 Python 进程。SDK 或模拟器不支持反向端口时，使用部署后的 HTTPS 服务地址。
+
+远程部署应置于 HTTPS 反向代理之后，并配置 `KNOWSURPLUS_TOKEN`，客户端填写相同的“服务访问令牌”。这是访问本项目服务的令牌，不是 DeepSeek 模型密钥。服务默认只监听本机；绑定其他网卡时未配置令牌会拒绝启动。客户端只接受远程 HTTPS，HTTP 仅允许回环地址用于联调。客户端连接配置保存在本地应用数据库，勿将数据库中的访问令牌作为模型密钥使用。
+
+## 使用流程
+
+1. 输入“昨天午饭十八块五，今天打车二十元”，点击解析。
+2. 服务收到本次文字和设备参考日期，向 DeepSeek 请求结构化结果；不接收已有流水，也没有写入设备数据库的接口。
+3. 检查每张卡片的金额、日期、收支类型、分类和备注，可修改、取消勾选。
+4. 缺少信息的字段留空并提示补充；客户端再次校验。未确认、放弃或解析失败均不产生流水。
+5. 点击确认后，以本地事务整批入库，金额单位为整数分，保存备注与 assistant 来源。相同批次重试不会重复插入；同一批次修改内容后不能再次入账，需要重新解析新批次。
+6. 草稿和修改暂存在本地，切换页面或重启可恢复。上次已成功入账但未收到界面反馈时，恢复后会标记已入账。清除卡片不删除已有记录。
+
+此版本仅支持既有八类收支及人民币金额。无法归类的消费需要用户选择合适分类；退款、借贷、转账、外币和含糊金额应补充说明，不能依赖模型自行推定。用户确认始终是入账前提。
+
+## 接口
+
+`POST /v1/ledger/parse`，`Content-Type: application/json`；服务配置了访问令牌时需 `Authorization: Bearer <服务访问令牌>`。
+
+```json
+{"text":"昨天午饭十八块五，今天打车二十元","referenceDate":"2026-12-27","requestId":"text_example_123"}
+```
+
+返回包含 `schemaVersion:1`、原请求编号、`mode`、`entries` 和 `warnings`。每笔草稿包括收支类型、分类、字符串元金额、规范日期、备注、勾选状态及缺失字段提示。单次最多 2000 字、20 笔，服务同时最多处理四个解析请求。错误以 `error.code` 和 `error.message` 返回；不将模型错误原文、密钥或消费内容写入服务日志。
+
+## 测试与限制
+
+```powershell
+python -m unittest server.tests.test_app -v
+node --test tests/data-foundation.test.cjs tests/reliability.test.cjs tests/assistant.test.cjs
+python -m server.tests.smoke_http
+```
+
+Node 测试需 Node 22.13+，设置 `DEVECO_SDK_HOME`。最后一条命令在同一进程树启动本机模型桩和 HTTP 服务，执行实际 ArkTS 网关到 Python 服务再到 SQLite 入库的完整联调，然后关闭测试服务。使用 8765、8766 端口，测试前请停止占用这些端口的其他服务。
+
+模型桩仅用于测试，响应和客户端会明确标记 `test`，不声称调用了 DeepSeek。当前环境没有配置真实 DeepSeek 密钥，因此真实付费模型调用尚未验收。模拟器当前离线，新增页面的设备交互和本机 HDC 端口转发也尚未验收。模型配置后应实际验证单笔／多笔、相对日期、信息缺失及中文金额，并核对卡片后再保存。

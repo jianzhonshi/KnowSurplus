@@ -1,6 +1,7 @@
 import { relationalStore } from '@kit.ArkData';
 import CommonConstants from '../constants/CommonConstants';
 import { LedgerMigrationV1 } from './LedgerMigrationV1';
+import { AssistantSchemaV2 } from './AssistantSchemaV2';
 
 export class DatabaseSchema {
   static async ensure(store: relationalStore.RdbStore): Promise<void> {
@@ -29,10 +30,14 @@ export class DatabaseSchema {
       let version = 0;
       try { if (versions.goToFirstRow()) version = versions.getLong(0); }
       finally { versions.close(); }
-      if (version > 1) throw new Error('数据库版本高于当前应用，请使用更新版本');
+      if (version > 2) throw new Error('数据库版本高于当前应用，请使用更新版本');
       if (version < 1) {
         await LedgerMigrationV1.apply(store);
         await store.insert('schema_migrations', { version: 1 });
+      }
+      if (version < 2) {
+        await AssistantSchemaV2.apply(store);
+        await store.insert('schema_migrations', { version: 2 });
       }
       store.commit();
     } catch (error) {

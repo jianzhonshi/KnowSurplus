@@ -13,3 +13,11 @@ sign-config.json5
 *.p7b
 *.cer
 *.csr
+
+# Local service credentials and Python caches.
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/

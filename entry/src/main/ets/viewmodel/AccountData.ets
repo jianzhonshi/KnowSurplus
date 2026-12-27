@@ -7,4 +7,6 @@ export default class AccountData {
   // Integer cents, never yuan.
   amountMinor: number = 0;
   time: string = '';
+  note?: string;
+  source?: string;
 }
