@@ -67,7 +67,7 @@ export struct AssistantPanel {
               .backgroundColor('#98A2B3').enabled(!this.model.busy).onClick(() => this.model.discard())
           }
         }.width('100%').padding({ bottom: 16 })
-      }.width('100%').layoutWeight(1)
+      }.width('100%').layoutWeight(1).align(Alignment.TopStart)
     }.width('100%').height('100%').padding(14).backgroundColor('#F1F3F5')
   }
 }

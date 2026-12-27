@@ -28,6 +28,7 @@ function fixture(options = {}) {
   };
   const platform = {
     supported: () => options.supported !== false,
+    unavailableReason: () => options.supported === false ? '此设备不支持系统语音识别，请使用文字输入。' : '',
     async authorize() { ++calls.auth; return options.permission ? options.permission.promise : options.granted !== false; },
     async create(value) { ++calls.create; listener = value; return options.creation ? options.creation.promise : engine; }
   };
@@ -157,12 +158,12 @@ test('voice text uses real assistant draft and SQLite confirmation path without 
 });
 
 test('native adapter configures offline Mandarin, explicit microphone mode and permission', async () => {
-  const calls = {}, native = { setListener: value => calls.listener = value, startListening: value => calls.start = value,
+  const calls = {}, deviceInfo = { productModel: 'test-phone' }, native = { setListener: value => calls.listener = value, startListening: value => calls.start = value,
     finish: id => calls.finish = id, cancel: id => calls.cancel = id, shutdown: () => calls.shutdown = true };
   const exports = {}, filename = path.join(root, 'features/voice/data/HarmonyVoicePlatform.ets');
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(code, { exports, canIUse: capability => { calls.capability = capability; return true; },
-    require: name => name === '@kit.AbilityKit' ? { abilityAccessCtrl: { GrantStatus: { PERMISSION_GRANTED: 0 },
+    require: name => name === '@kit.BasicServicesKit' ? { deviceInfo } : name === '@kit.AbilityKit' ? { abilityAccessCtrl: { GrantStatus: { PERMISSION_GRANTED: 0 },
       createAtManager: () => ({ requestPermissionsFromUser: async (context, permissions) => { calls.permissions = permissions; calls.context = context; return { authResults: [0] }; } }) } }
       : { speechRecognizer: { createEngine: async params => { calls.create = params; return native; } } } });
   const platform = new exports.HarmonyVoicePlatform(); exports.HarmonyVoicePlatform.configure({ marker: 1 });
@@ -175,4 +176,9 @@ test('native adapter configures offline Mandarin, explicit microphone mode and p
   calls.listener.onStart('voice_test', ''); calls.listener.onResult('voice_test', { result: '午饭', isFinal: true, isLast: true });
   assert.equal(events[0], 'voice_test'); assert.deepEqual(events[1], ['voice_test', '午饭', true]);
   engine.finish('voice_test'); engine.cancel('voice_test'); engine.shutdown(); assert.equal(calls.shutdown, true);
+  deviceInfo.productModel = 'emulator ';
+  assert.equal(platform.supported(), false); assert.match(platform.unavailableReason(), /模拟器/);
+  const voice = new VoiceViewModel(platform, new Clock());
+  await voice.start(); assert.equal(voice.active, false); assert.match(voice.message, /真机/);
+  assert.equal(calls.start.sessionId, 'voice_test'); // Unsupported start did not touch native engine.
 });

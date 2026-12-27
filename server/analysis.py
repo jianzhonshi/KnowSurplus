@@ -2,7 +2,8 @@
 from calendar import monthrange
 from datetime import date, timedelta
 import json
-from server.app import ServiceError, canonical_date, CATEGORIES, model_json
+from server.app import canonical_date, CATEGORIES, model_json
+from server.errors import ServiceError
 
 KINDS = {'summary', 'categories', 'trend', 'transactions', 'unsupported'}
 LABELS = {'foods':'餐饮','snacks':'零食','fuel':'加油','travel':'交通旅行','games':'娱乐','pets':'宠物','income':'一般收入','invest':'投资收益','other':'其他／未分类'}

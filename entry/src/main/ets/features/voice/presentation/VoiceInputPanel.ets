@@ -13,8 +13,12 @@ export struct VoiceInputPanel {
       Text('语音录入 · 普通话').fontSize(16).fontWeight(FontWeight.Medium).width('100%')
       Text('使用系统离线识别。首次开始时申请麦克风权限；仅在点击解析后发送文字，不保存或上传录音。')
         .fontSize(12).fontColor('#667085').width('100%')
+      if (this.voice.unavailableReason !== '') {
+        Text(this.voice.unavailableReason).fontSize(13).fontColor('#B54708').width('100%')
+      }
       if (!this.voice.active) {
-        Button('开始语音录入').width('100%').enabled(!this.ledger.busy && this.voice.transcript.trim() === '')
+        Button(this.voice.unavailableReason === '' ? '开始语音录入' : '当前设备不支持语音识别').width('100%')
+          .enabled(!this.ledger.busy && this.voice.transcript.trim() === '' && this.voice.unavailableReason === '')
           .onClick(() => this.voice.start())
       } else {
         Row({ space: 8 }) {

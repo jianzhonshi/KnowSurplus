@@ -14,6 +14,7 @@ export interface VoiceEngine {
 
 export interface VoicePlatform {
   supported(): boolean;
+  unavailableReason(): string;
   authorize(): Promise<boolean>;
   create(listener: VoiceListener): Promise<VoiceEngine>;
 }

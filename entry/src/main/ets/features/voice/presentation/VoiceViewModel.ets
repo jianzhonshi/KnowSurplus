@@ -22,12 +22,13 @@ export class VoiceViewModel implements VoiceCancellation {
   }
 
   get active(): boolean { return this.phase !== 'idle'; }
+  get unavailableReason(): string { return this.platform.unavailableReason(); }
 
   async start(): Promise<void> {
     if (this.active || this.transcript.trim() !== '') return;
     this.message = '';
     if (!this.platform.supported()) {
-      this.message = '此设备不支持系统语音识别，请使用文字输入。';
+      this.message = this.unavailableReason;
       return;
     }
     const revision = ++this.revision;

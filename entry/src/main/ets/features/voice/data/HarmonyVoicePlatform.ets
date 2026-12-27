@@ -1,4 +1,5 @@
 import { abilityAccessCtrl, common } from '@kit.AbilityKit';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { speechRecognizer } from '@kit.CoreSpeechKit';
 import { VoiceClock, VoiceEngine, VoiceListener, VoicePlatform } from '../domain/VoicePorts';
 
@@ -19,7 +20,15 @@ export class HarmonyVoicePlatform implements VoicePlatform {
   private static context?: common.UIAbilityContext;
 
   static configure(context: common.UIAbilityContext): void { HarmonyVoicePlatform.context = context; }
-  supported(): boolean { return canIUse('SystemCapability.AI.SpeechRecognizer'); }
+  supported(): boolean { return this.unavailableReason() === ''; }
+
+  unavailableReason(): string {
+    // The emulator advertises the syscap, but Core Speech Kit does not support it.
+    if (deviceInfo.productModel.toLowerCase().includes('emulator')) {
+      return '当前为电脑模拟器，系统语音识别不支持。请使用鸿蒙真机测试语音；模拟器可继续文字输入。';
+    }
+    return canIUse('SystemCapability.AI.SpeechRecognizer') ? '' : '此设备不支持系统语音识别，请使用文字输入。';
+  }
 
   async authorize(): Promise<boolean> {
     if (!HarmonyVoicePlatform.context) throw new Error('No active ability context');

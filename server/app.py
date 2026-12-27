@@ -16,16 +16,11 @@ import threading
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+from server.errors import ServiceError
 
 MAX_TEXT = 2000
 MAX_ENTRIES = 20
 CATEGORIES = {0: {'foods', 'snacks', 'fuel', 'travel', 'games', 'pets'}, 1: {'income', 'invest'}}
-
-
-class ServiceError(Exception):
-    def __init__(self, status: int, code: str, message: str):
-        super().__init__(message)
-        self.status, self.code, self.message = status, code, message
 
 
 def load_env(path: Path) -> None:

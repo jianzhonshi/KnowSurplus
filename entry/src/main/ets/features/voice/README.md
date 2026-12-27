@@ -11,7 +11,7 @@
 - `VoiceLifecycle`：同一时刻仅一个语音会话。组件离开、窗口销毁、应用后台和 Ability 销毁时取消；不会自动恢复。许可或引擎创建尚未返回时也会使会话失效，迟到的引擎只释放、不启动；过期回调无法覆盖新会话。
 - `VoiceInputPanel`：结果编辑、追加、清除和状态提示，复用文字记账的确认流程。正在识别时禁用解析。
 
-若设备缺少 `SystemCapability.AI.SpeechRecognizer`，显示不支持提示并保留文字入口。系统服务启动失败、无结果或拒绝权限时也保留文字入口；权限可在系统应用设置中手动开启。没有云端语音兜底或第二个语音服务密钥。
+若设备缺少 `SystemCapability.AI.SpeechRecognizer`，显示不支持提示并保留文字入口。电脑模拟器型号包含 `emulator` 时直接拦截；即使声明该 syscap，也不能代表具备实际识别能力。[对应 SDK 的官方指南](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/speechrecognizer-guide-V5)明确不支持模拟器，应在支持该能力的鸿蒙真机测试。系统服务启动失败、无结果或拒绝权限时也保留文字入口；权限可在系统应用设置中手动开启。没有云端语音兜底或第二个语音服务密钥。
 
 接口约定依据[鸿蒙语音识别 API](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/hms-ai-speechrecognizer/)和[开发指南](https://developer.huawei.com/consumer/cn/doc/harmonyOS-guides/speechrecognizer-guide/)，并使用本机 SDK 类型编译验证。语音输入只负责转文字，金额、相对日期和分类由现有 DeepSeek 解析链路处理。
 
