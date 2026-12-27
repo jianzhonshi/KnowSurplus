@@ -6,6 +6,8 @@ export class VoiceViewModel implements VoiceCancellation {
   phase: string = 'idle';
   transcript: string = '';
   message: string = '';
+  recordedSeconds: number = 0;
+  inputLevel: number = 0;
   private platform: VoicePlatform;
   private clock: VoiceClock;
   private engine?: VoiceEngine;
@@ -27,6 +29,8 @@ export class VoiceViewModel implements VoiceCancellation {
   async start(): Promise<void> {
     if (this.active || this.transcript.trim() !== '') return;
     this.message = '';
+    this.recordedSeconds = 0;
+    this.inputLevel = 0;
     if (!this.platform.supported()) {
       this.message = this.unavailableReason;
       return;
@@ -52,7 +56,7 @@ export class VoiceViewModel implements VoiceCancellation {
         onStart: (sessionId: string) => {
           if (!this.current(revision, sessionId) || this.phase !== 'preparing') return;
           this.phase = 'listening';
-          this.message = '正在聆听普通话，最多 55 秒。说完请点击结束。';
+          this.message = '正在录音，最多 55 秒。说完请点击结束并识别。';
           this.deadline(55000, () => this.finish());
         },
         onResult: (sessionId: string, text: string, isFinal: boolean) => {
@@ -78,8 +82,13 @@ export class VoiceViewModel implements VoiceCancellation {
           this.message = this.transcript.trim() === '' ? '没有识别到文字，请重试或直接输入。' : '识别结束，请核对文字后加入输入框。';
           this.close();
         },
-        onError: (sessionId: string, code: number) => {
-          if (this.current(revision, sessionId)) this.fail(`语音识别失败（${code}）。请核对已有文字，或清除后重试。`);
+        onError: (sessionId: string, code: number, message?: string) => {
+          if (this.current(revision, sessionId)) this.fail(message ?? `语音识别失败（${code}）。请核对已有文字，或清除后重试。`);
+        },
+        onProgress: (sessionId: string, seconds: number, level: number) => {
+          if (!this.current(revision, sessionId)) return;
+          this.recordedSeconds = Math.round(seconds * 10) / 10;
+          this.inputLevel = level;
         }
       };
       const engine = await this.platform.create(listener);
@@ -94,8 +103,8 @@ export class VoiceViewModel implements VoiceCancellation {
   finish(): void {
     if (this.phase !== 'listening' || !this.engine) return;
     this.phase = 'finishing';
-    this.message = '正在结束录音并整理识别结果…';
-    this.deadline(8000, () => this.fail('等待识别结果超时，已停止录音。请核对已有文字。'));
+    this.message = '录音结束，正在转写。电脑首次加载模型可能需要一些时间…';
+    this.deadline(this.platform.resultTimeout(), () => this.fail('等待识别结果超时，已停止录音。请核对已有文字。'));
     try { this.engine.finish(this.sessionId); }
     catch (error) { this.fail('结束识别失败，已停止录音。请核对已有文字。'); }
   }

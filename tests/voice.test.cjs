@@ -29,6 +29,7 @@ function fixture(options = {}) {
   const platform = {
     supported: () => options.supported !== false,
     unavailableReason: () => options.supported === false ? '此设备不支持系统语音识别，请使用文字输入。' : '',
+    resultTimeout: () => options.resultTimeout || 8000,
     async authorize() { ++calls.auth; return options.permission ? options.permission.promise : options.granted !== false; },
     async create(value) { ++calls.create; listener = value; return options.creation ? options.creation.promise : engine; }
   };
@@ -100,6 +101,13 @@ test('maximum recording duration gracefully finishes and synchronous finish fail
   assert.equal(broken.calls.cancel, 1); assert.equal(broken.calls.shutdown, 1); assert.equal(broken.model.active, false);
 });
 
+test('local CPU transcription uses a longer deadline and remains cancellable', async () => {
+  const f = fixture({ resultTimeout: 125000 }); await f.model.start(); f.model.finish();
+  assert.equal([...f.clock.tasks.values()].some(task => task.ms === 125000), true);
+  assert.equal([...f.clock.tasks.values()].some(task => task.ms === 8000), false);
+  f.model.cancel(); assert.equal(f.model.active, false); assert.equal(f.clock.tasks.size, 0); assert.equal(f.calls.shutdown, 1);
+});
+
 test('cancel clears only current voice text, ignores late callbacks, allows fresh session', async () => {
   const f = fixture({ cancelError: true }); await f.model.start(); f.result('未确认的语音');
   f.model.cancel(); f.result('迟到的结果'); f.complete();
@@ -163,7 +171,7 @@ test('native adapter configures offline Mandarin, explicit microphone mode and p
   const exports = {}, filename = path.join(root, 'features/voice/data/HarmonyVoicePlatform.ets');
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(code, { exports, canIUse: capability => { calls.capability = capability; return true; },
-    require: name => name === '@kit.BasicServicesKit' ? { deviceInfo } : name === '@kit.AbilityKit' ? { abilityAccessCtrl: { GrantStatus: { PERMISSION_GRANTED: 0 },
+    require: name => name.includes('MicrophoneAccess') ? { MicrophoneAccess: { configure() {} } } : name === '@kit.BasicServicesKit' ? { deviceInfo } : name === '@kit.AbilityKit' ? { abilityAccessCtrl: { GrantStatus: { PERMISSION_GRANTED: 0 },
       createAtManager: () => ({ requestPermissionsFromUser: async (context, permissions) => { calls.permissions = permissions; calls.context = context; return { authResults: [0] }; } }) } }
       : { speechRecognizer: { createEngine: async params => { calls.create = params; return native; } } } });
   const platform = new exports.HarmonyVoicePlatform(); exports.HarmonyVoicePlatform.configure({ marker: 1 });

@@ -10,8 +10,8 @@ export struct VoiceInputPanel {
 
   build() {
     Column({ space: 8 }) {
-      Text('语音录入 · 普通话').fontSize(16).fontWeight(FontWeight.Medium).width('100%')
-      Text('使用系统离线识别。首次开始时申请麦克风权限；仅在点击解析后发送文字，不保存或上传录音。')
+      Text('语音录入 · 本地转写').fontSize(16).fontWeight(FontWeight.Medium).width('100%')
+      Text('使用电脑麦克风录音。结束后将音频发送至连接设置中的服务，在电脑本地识别，不保存录音；点击解析才把文字交给 DeepSeek。')
         .fontSize(12).fontColor('#667085').width('100%')
       if (this.voice.unavailableReason !== '') {
         Text(this.voice.unavailableReason).fontSize(13).fontColor('#B54708').width('100%')
@@ -26,6 +26,8 @@ export struct VoiceInputPanel {
             .layoutWeight(1).enabled(this.voice.phase === 'listening').onClick(() => this.voice.finish())
           Button('取消').backgroundColor('#98A2B3').onClick(() => this.voice.cancel())
         }.width('100%')
+        Text(`已采集 ${this.voice.recordedSeconds.toFixed(1)} 秒 · 输入音量 ${this.voice.inputLevel}%`)
+          .fontSize(12).fontColor('#667085').width('100%')
       }
       if (this.voice.transcript !== '') {
         TextArea({ text: this.voice.transcript, placeholder: '识别文字' }).height(88).maxLength(2000)

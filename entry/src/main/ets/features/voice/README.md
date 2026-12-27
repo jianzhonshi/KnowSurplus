@@ -1,20 +1,27 @@
-# 语音录入
+# 语音录入：模拟器与电脑本地转写
 
-入口：底部“AI助手”→“文字/语音记账”→“开始语音录入”。首次点击才请求麦克风权限；允许后可口述普通话，点击“结束并识别”或等待系统检测停顿结束。单次最多 55 秒。
+当前默认入口使用 Audio Kit 录音，不依赖模拟器不支持的 Core Speech Kit 识别引擎。
 
-识别文字先单独展示，结束后可以编辑，点击“加入下方输入框”追加到现有文字。不会自动调用 DeepSeek 或入库。核对输入后点击解析，再核对卡片并确认入账。清除识别文字、取消录入均不删除已有输入和待确认卡片；合并超过 2000 字时保留两边内容并提示先缩短输入。
+流程：电脑麦克风 → 模拟器 AudioCapturer → 结束并释放麦克风 → 服务 /v1/voice/transcribe → 本地 faster-whisper → 核对文字 → 加入输入框 → 点击 DeepSeek 解析 → 核对卡片 → 确认入账。
 
-## 实现
+打开“AI助手”→“文字/语音记账”，开始录入后口述普通话，观察采集秒数和输入音量，说完点击“结束并识别”。识别文字可修改，点击“加入下方输入框”会追加并保留已有输入。转写不调用 DeepSeek 或写流水；只有点击解析才发送文字，只有确认卡片才入账。
 
-- `data/HarmonyVoicePlatform`：Core Speech Kit，`zh-CN`、`online: 1`（离线）、`recognizerMode: short`；`recognitionMode: 0` 明确使用系统麦克风，PCM 16kHz／16bit／单声道。只声明前台麦克风权限，不保存音频文件，不上传录音。
-- `presentation/VoiceViewModel`：权限、准备、聆听、结束状态；初始化 15 秒、录音 55 秒和整理结果 8 秒超时。最终文字需核对，错误时已有识别文字保留供核对。
-- `VoiceLifecycle`：同一时刻仅一个语音会话。组件离开、窗口销毁、应用后台和 Ability 销毁时取消；不会自动恢复。许可或引擎创建尚未返回时也会使会话失效，迟到的引擎只释放、不启动；过期回调无法覆盖新会话。
-- `VoiceInputPanel`：结果编辑、追加、清除和状态提示，复用文字记账的确认流程。正在识别时禁用解析。
+## 运行
 
-若设备缺少 `SystemCapability.AI.SpeechRecognizer`，显示不支持提示并保留文字入口。电脑模拟器型号包含 `emulator` 时直接拦截；即使声明该 syscap，也不能代表具备实际识别能力。[对应 SDK 的官方指南](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides-V5/speechrecognizer-guide-V5)明确不支持模拟器，应在支持该能力的鸿蒙真机测试。系统服务启动失败、无结果或拒绝权限时也保留文字入口；权限可在系统应用设置中手动开启。没有云端语音兜底或第二个语音服务密钥。
+电脑需提前安装依赖和下载模型，见根目录 [server/README.md](../../../../../../server/README.md)。使用 server/.venv 启动服务，地址沿用文字解析的连接设置，模拟器通过 HDC 反向端口访问电脑。当前电脑已准备模型；其他电脑克隆后需单独初始化，模型与虚拟环境不提交 Git。
 
-接口约定依据[鸿蒙语音识别 API](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/hms-ai-speechrecognizer/)和[开发指南](https://developer.huawei.com/consumer/cn/doc/harmonyOS-guides/speechrecognizer-guide/)，并使用本机 SDK 类型编译验证。语音输入只负责转文字，金额、相对日期和分类由现有 DeepSeek 解析链路处理。
+## 职责与约束
+
+- AudioVoicePlatform：检查 Audio Capturer 能力，点击开始时通过 MicrophoneAccess 申请权限，读取最新连接设置，创建 16kHz／单声道／16bit 小端 PCM 采集器。模拟器可使用此能力。
+- PcmVoiceEngine：有界内存缓冲，最多 55 秒，显示实际采集秒数和峰值音量；结束后先停止并释放麦克风，再上传二进制音频；不足半秒不上传。
+- LocalVoiceGateway：沿用服务令牌及 HTTPS／回环地址校验，请求最长等待 120 秒，校验 local 标识、版本及文字长度，取消销毁请求。
+- VoiceViewModel／VoiceLifecycle：准备 15 秒、录音 55 秒、转写等待 125 秒；离开页面或后台取消；迟到结果不能覆盖新会话。
+- server/speech.py：本地 CPU int8、中文和语音活动检测，单次只处理一段；音频仅在内存处理，不保存文件，不发给 DeepSeek，不打印识别文字。
+
+录音时取消／离开页面会丢弃音频，不上传。转写阶段取消中止客户端请求并忽略迟到结果；已在电脑开始的计算可能运行到该段结束，但不会写流水。使用远程连接时，音频会发给用户配置的服务；课程演示推荐经 HDC 连接本机。
+
+旧 HarmonyVoicePlatform 保留为系统识别参考，默认入口不选用它；其模拟器限制仍有效。实现依据[模拟器音频输入说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-emulator-more-features/)和 [faster-whisper](https://github.com/SYSTRAN/faster-whisper)。
 
 ## 验证
 
-设置 `DEVECO_SDK_HOME` 后执行 `node --test tests/voice.test.cjs`。测试使用可控的权限、时钟和识别回调，验证实际 ViewModel、平台参数适配和 SQLite 确认入账，不能替代真实麦克风识别验收。完整范围与设备操作步骤见根目录 [docs/validation-voice.md](../../../../../../docs/validation-voice.md)。
+状态、缓冲、二进制上传、取消、迟到响应及用户确认有自动化覆盖；真实本地模型通过中文合成录音验证，模拟器实际收到电脑麦克风 PCM 数据。完整范围及待验收项见 [docs/validation-local-voice.md](../../../../../../docs/validation-local-voice.md)。

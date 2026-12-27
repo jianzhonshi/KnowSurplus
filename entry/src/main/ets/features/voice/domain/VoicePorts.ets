@@ -2,7 +2,8 @@ export interface VoiceListener {
   onStart: (sessionId: string) => void;
   onResult: (sessionId: string, text: string, isFinal: boolean) => void;
   onComplete: (sessionId: string) => void;
-  onError: (sessionId: string, code: number) => void;
+  onError: (sessionId: string, code: number, message?: string) => void;
+  onProgress?: (sessionId: string, seconds: number, level: number) => void;
 }
 
 export interface VoiceEngine {
@@ -15,6 +16,7 @@ export interface VoiceEngine {
 export interface VoicePlatform {
   supported(): boolean;
   unavailableReason(): string;
+  resultTimeout(): number;
   authorize(): Promise<boolean>;
   create(listener: VoiceListener): Promise<VoiceEngine>;
 }
@@ -26,4 +28,15 @@ export interface VoiceClock {
 
 export interface VoiceCancellation {
   cancel(message?: string): void;
+}
+
+export interface PcmRecorder {
+  start(onData: (buffer: ArrayBuffer) => void): Promise<void>;
+  stop(): Promise<void>;
+  release(): Promise<void>;
+}
+
+export interface VoiceTranscriber {
+  transcribe(pcm: ArrayBuffer): Promise<string>;
+  cancel(): void;
 }

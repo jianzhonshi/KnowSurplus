@@ -5,13 +5,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { DatabaseConnection } from '../common/database/DatabaseConnection';
 import { createRecurringBillingService } from '../features/recurring/RecurringModule';
-import { HarmonyVoicePlatform } from '../features/voice/data/HarmonyVoicePlatform';
+import { MicrophoneAccess } from '../features/voice/data/MicrophoneAccess';
 import { VoiceLifecycle } from '../features/voice/VoiceLifecycle';
 
 export default class entryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     DatabaseConnection.shared().configure(this.context);
-    HarmonyVoicePlatform.configure(this.context);
+    MicrophoneAccess.configure(this.context);
     hilog.isLoggable(0x0000, 'testTag', hilog.LogLevel.INFO);
     hilog.info(0x0000, 'testTag', '%{public}s', 'Ability onCreate');
     hilog.info(0x0000, 'testTag', '%{public}s', 'want param:' + JSON.stringify(want) ?? '');

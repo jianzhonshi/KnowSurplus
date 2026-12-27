@@ -21,3 +21,4 @@ sign-config.json5
 __pycache__/
 *.pyc
 .venv/
+server/models/

@@ -1,6 +1,9 @@
-import { HarmonyVoicePlatform, SystemVoiceClock } from './data/HarmonyVoicePlatform';
+import { SystemVoiceClock } from './data/SystemVoiceClock';
+import { AudioVoicePlatform } from './data/AudioVoicePlatform';
+import { RdbAssistantRepository } from '../assistant/data/RdbAssistantRepository';
+import { DatabaseConnection } from '../../common/database/DatabaseConnection';
 import { VoiceViewModel } from './presentation/VoiceViewModel';
 
 export function createVoiceViewModel(): VoiceViewModel {
-  return new VoiceViewModel(new HarmonyVoicePlatform(), new SystemVoiceClock());
+  return new VoiceViewModel(new AudioVoicePlatform(new RdbAssistantRepository(DatabaseConnection.shared())), new SystemVoiceClock());
 }

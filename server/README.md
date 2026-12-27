@@ -1,6 +1,35 @@
 # DeepSeek 文字记账服务
 
-Python 3.11+，仅使用标准库，不需要额外安装依赖。客户端只调用此服务；DeepSeek 密钥只存放在服务端。默认调用 `https://api.deepseek.com/chat/completions`，模型标识为 `deepseek-flash`，对应 DeepSeek V4.1 Flash。模型名称和服务地址可以在服务端配置。
+## 模拟器语音演示
+
+已支持 Audio Kit 录音 → 电脑本地转写，不需真机或额外语音 API Key。DeepSeek 仍负责用户点击解析后的账目提取。
+
+首次在工程根目录初始化（需联网下载依赖和模型；当前开发电脑已完成）：
+
+```powershell
+python -m venv server/.venv
+& ./server/.venv/Scripts/python.exe -m pip install -r server/requirements-voice.txt
+& ./server/.venv/Scripts/python.exe -m server.setup_voice
+```
+
+如下载需要代理，在当前终端设置自己的 `HTTPS_PROXY` 后重试。模型准备后识别可离线运行，模型和虚拟环境不提交仓库。
+
+启动：
+
+```powershell
+& ./server/start_voice.ps1
+# 等效于：& ./server/.venv/Scripts/python.exe -m server.app --host 127.0.0.1 --port 8765
+```
+
+若旧的 8765 服务还在运行，请先停止；使用系统 Python 启动的旧服务可能没有语音依赖。语音版仍读取 `server/.env`，不需重填 DeepSeek 密钥。模型默认位于 `server/models/faster-whisper-small`，可用 `KNOWSURPLUS_ASR_MODEL` 指定已有本地模型目录，服务运行期间不会自动下载。
+
+按下文建立 HDC 8765 反向转发，在模拟器点击开始、口述普通话、结束并识别。电脑需要可用麦克风，Windows 设置需允许桌面应用使用麦克风。观察采集秒数和音量；静音或没说话时可能没有文字。首次识别会加载模型，可等待几秒至数十秒，客户端最多等待 120 秒。
+
+`GET /health` 的 `speech` 独立报告语音模型状态，不代表 DeepSeek 余额充足。语音转写无需等待 DeepSeek 额度恢复；后续解析入账仍需额度。详见[本地语音验收](../docs/validation-local-voice.md)。
+
+## 文字与分析服务
+
+文字与分析接口使用 Python 3.11+ 标准库即可运行；语音使用上面的可选依赖。客户端只调用此服务；DeepSeek 密钥只存放在服务端。默认调用 `https://api.deepseek.com/chat/completions`，模型标识为 `deepseek-flash`，对应 DeepSeek V4.1 Flash。模型名称和服务地址可以在服务端配置。
 
 官方依据：[模型标识](https://api-docs.deepseek.com/quick_start/pricing/)、[JSON 输出](https://api-docs.deepseek.com/guides/json_mode/)、[思考模式开关](https://api-docs.deepseek.com/guides/thinking_mode/)。请求启用 JSON 输出、关闭思考模式并限制输出长度；不读取或返回模型的 reasoning 内容。
 
@@ -42,6 +71,8 @@ hdc -t 127.0.0.1:5555 rport tcp:8765 tcp:8765
 此版本仅支持既有八类收支及人民币金额。无法归类的消费需要用户选择合适分类；退款、借贷、转账、外币和含糊金额应补充说明，不能依赖模型自行推定。用户确认始终是入账前提。
 
 ## 接口
+
+`POST /v1/voice/transcribe`：`Content-Type: audio/pcm`，原始二进制 16kHz／单声道／16bit 小端 PCM，0.5 至 55 秒，沿用服务访问令牌。返回 `{schemaVersion:1,mode:"local",text:"识别文字"}`，无语音时 text 为空；不调用 DeepSeek。音频只在内存处理；依赖缺失、模型未准备或繁忙均明确提示。
 
 `POST /v1/ledger/parse`，`Content-Type: application/json`；服务配置了访问令牌时需 `Authorization: Bearer <服务访问令牌>`。
 

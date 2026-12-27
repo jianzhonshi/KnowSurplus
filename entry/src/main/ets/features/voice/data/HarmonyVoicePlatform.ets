@@ -2,6 +2,7 @@ import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { speechRecognizer } from '@kit.CoreSpeechKit';
 import { VoiceClock, VoiceEngine, VoiceListener, VoicePlatform } from '../domain/VoicePorts';
+import { MicrophoneAccess } from './MicrophoneAccess';
 
 class HarmonyVoiceEngine implements VoiceEngine {
   private engine: speechRecognizer.SpeechRecognitionEngine;
@@ -19,7 +20,8 @@ class HarmonyVoiceEngine implements VoiceEngine {
 export class HarmonyVoicePlatform implements VoicePlatform {
   private static context?: common.UIAbilityContext;
 
-  static configure(context: common.UIAbilityContext): void { HarmonyVoicePlatform.context = context; }
+  static configure(context: common.UIAbilityContext): void { HarmonyVoicePlatform.context = context; MicrophoneAccess.configure(context); }
+  resultTimeout(): number { return 8000; }
   supported(): boolean { return this.unavailableReason() === ''; }
 
   unavailableReason(): string {

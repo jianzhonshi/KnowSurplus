@@ -1,4 +1,4 @@
-"""Python 3.11+ stdlib service. DeepSeek credentials never leave this process."""
+"""Stdlib ledger service with optional local ASR. DeepSeek credentials stay server-side."""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +26,7 @@ CATEGORIES = {0: {'foods', 'snacks', 'fuel', 'travel', 'games', 'pets'}, 1: {'in
 def load_env(path: Path) -> None:
     if not path.exists():
         return
-    allowed = {'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL', 'DEEPSEEK_BASE_URL', 'KNOWSURPLUS_TOKEN'}
+    allowed = {'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL', 'DEEPSEEK_BASE_URL', 'KNOWSURPLUS_TOKEN', 'KNOWSURPLUS_ASR_MODEL'}
     for line in path.read_text(encoding='utf-8-sig').splitlines():
         line = line.strip()
         if not line or line.startswith('#'):
@@ -192,10 +192,12 @@ def parse_with_deepseek(config: Config, text: str, reference: str, request_id: s
 
 class ParseServer(ThreadingHTTPServer):
     daemon_threads = True
-    def __init__(self, address, config: Config):
+    def __init__(self, address, config: Config, transcriber=None):
         config.validate()
         self.config = config
         self.slots = threading.BoundedSemaphore(4)
+        from server.speech import LocalTranscriber
+        self.transcriber = transcriber or LocalTranscriber()
         super().__init__(address, Handler)
 
 
@@ -223,15 +225,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(404, {'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}})
             return
         self.send_json(200, {'status': 'ok', 'mode': self.server.config.mode,
-                             'model': self.server.config.model, 'configured': bool(self.server.config.api_key)})
+                             'model': self.server.config.model, 'configured': bool(self.server.config.api_key),
+                             'speech': self.server.transcriber.status()})
 
     def do_POST(self):
         acquired = False
         try:
-            if self.path not in ('/v1/ledger/parse', '/v1/analysis/plan', '/v1/analysis/explain'):
+            if self.path not in ('/v1/ledger/parse', '/v1/analysis/plan', '/v1/analysis/explain', '/v1/voice/transcribe'):
                 raise ServiceError(404, 'NOT_FOUND', '接口不存在')
             if not self.authorized():
                 raise ServiceError(401, 'UNAUTHORIZED', '服务访问令牌不正确')
+            if self.path == '/v1/voice/transcribe':
+                self.transcribe_audio()
+                return
             if self.headers.get_content_type() != 'application/json':
                 raise ServiceError(415, 'INVALID_CONTENT_TYPE', '请求必须使用 application/json')
             try:
@@ -267,6 +273,26 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if acquired:
                 self.server.slots.release()
+
+    def transcribe_audio(self):
+        from server.speech import MAX_AUDIO_BYTES
+        if self.headers.get_content_type() != 'audio/pcm':
+            raise ServiceError(415, 'INVALID_AUDIO_TYPE', '语音请求必须为 audio/pcm（16kHz 单声道 16bit 小端）')
+        try: size = int(self.headers.get('Content-Length', '0'))
+        except ValueError: size = 0
+        if not 16000 <= size <= MAX_AUDIO_BYTES or size % 2 or self.headers.get('Transfer-Encoding'):
+            raise ServiceError(413, 'INVALID_AUDIO_SIZE', '录音长度无效，请录制 0.5 至 55 秒语音')
+        if not self.server.slots.acquire(blocking=False):
+            raise ServiceError(429, 'BUSY', '服务繁忙，请稍后重试')
+        try:
+            self.connection.settimeout(15)
+            data = self.rfile.read(size)
+            if len(data) != size:
+                raise ServiceError(400, 'INCOMPLETE_AUDIO', '录音上传不完整，请重新录入')
+            text = self.server.transcriber.transcribe(data)
+            self.send_json(200, dict(schemaVersion=1, mode='local', text=text))
+        finally:
+            self.server.slots.release()
 
 
 def main():
