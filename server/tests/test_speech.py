@@ -35,26 +35,31 @@ class SpeechTests(unittest.TestCase):
         try:
             with urlopen(request, timeout=5) as response: return response.status, json.load(response)
         except HTTPError as error: return error.code, json.load(error)
+    def header_status(self, size=16000, token='voice-test-token', content_type='audio/pcm'):
+        # Validate early rejection before sending a body. Closing an unread body can
+        # otherwise race with urllib's sender and cause a Windows TCP reset.
+        connection = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
+        try:
+            connection.putrequest('POST', '/v1/voice/transcribe')
+            connection.putheader('Content-Type', content_type)
+            connection.putheader('Authorization', 'Bearer ' + token)
+            connection.putheader('Content-Length', str(size))
+            connection.endheaders()
+            response = connection.getresponse()
+            response.read()
+            return response.status
+        finally: connection.close()
     def test_binary_audio_and_local_label_do_not_need_deepseek_key(self):
         status, result = self.post()
         self.assertEqual(status, 200); self.assertEqual(result, dict(schemaVersion=1, mode='local', text='午饭十八块五'))
         self.assertEqual(self.transcriber.received, [b'\0' * 16000])
     def test_auth_and_content_type_are_checked_before_transcription(self):
-        self.assertEqual(self.post(token='wrong')[0], 401)
-        self.assertEqual(self.post(content_type='application/json')[0], 415)
+        self.assertEqual(self.header_status(token='wrong'), 401)
+        self.assertEqual(self.header_status(content_type='application/json'), 415)
         self.assertEqual(self.transcriber.received, [])
     def test_size_limits_and_even_pcm_frames(self):
-        for data in [b'', b'\0' * 15998, b'\0' * 16001]:
-            self.assertEqual(self.post(data)[0], 413)
-        # An oversized upload must be rejected from its headers, before buffering the body.
-        connection = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
-        connection.putrequest('POST', '/v1/voice/transcribe')
-        connection.putheader('Content-Type', 'audio/pcm')
-        connection.putheader('Authorization', 'Bearer voice-test-token')
-        connection.putheader('Content-Length', str(MAX_AUDIO_BYTES + 2))
-        connection.endheaders()
-        self.assertEqual(connection.getresponse().status, 413)
-        connection.close()
+        for size in [0, 15998, 16001, MAX_AUDIO_BYTES + 2]:
+            self.assertEqual(self.header_status(size=size), 413)
         self.assertEqual(self.transcriber.received, [])
     def test_voice_busy_and_unavailable_errors_are_not_generic_500(self):
         for code in [429, 503]:
