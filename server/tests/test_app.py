@@ -1,4 +1,5 @@
 import json
+import http.client
 import sys
 import threading
 import unittest
@@ -61,7 +62,17 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.upstream.received['response_format'],{'type':'json_object'})
         self.assertEqual(len(self.upstream.received['messages']),2)
     def test_auth_and_input_validation(self):
-        self.assertEqual(self.post(self.request(),token='wrong')[0],401)
+        # Verify authentication from headers before sending a body. On Windows,
+        # sending an unread body concurrently with early close can race with TCP reset.
+        connection=http.client.HTTPConnection('127.0.0.1',self.service.server_port,timeout=5)
+        try:
+            connection.putrequest('POST','/v1/ledger/parse')
+            connection.putheader('Content-Type','application/json')
+            connection.putheader('Authorization','Bearer wrong')
+            connection.putheader('Content-Length','2')
+            connection.endheaders()
+            response=connection.getresponse();response.read();self.assertEqual(response.status,401)
+        finally:connection.close()
         for patch_value in [{'text':''},{'text':'a'*2001},{'referenceDate':'2026-02-29'},{'requestId':'bad'}]:
             self.assertEqual(self.post({**self.request(),**patch_value})[0],400)
         self.assertEqual(self.post(b'{',raw=True)[0],400)

@@ -1,7 +1,9 @@
 import { Money } from '../common/utils/Money';
 import { createVoiceViewModel } from '../features/voice/VoiceModule';
 import { VoiceViewModel } from '../features/voice/presentation/VoiceViewModel';
-import { AssistantWorkspace } from '../features/assistant/presentation/AssistantWorkspace';
+import { AssistantPanel } from '../features/assistant/presentation/AssistantPanel';
+import { AnalysisPanel } from '../features/analysis/presentation/AnalysisPanel';
+import { HomeVoiceButton } from '../features/voice/presentation/HomeVoiceButton';
 import { createAnalysisViewModel } from '../features/analysis/AnalysisModule';
 import { AnalysisViewModel } from '../features/analysis/presentation/AnalysisViewModel';
 import { createAssistantViewModel } from '../features/assistant/AssistantModule';
@@ -26,6 +28,8 @@ struct MainPage {
   @State private assistant: AssistantViewModel = createAssistantViewModel();
   @State private voice: VoiceViewModel = createVoiceViewModel();
   @State private analysis: AnalysisViewModel = createAnalysisViewModel();
+  @State private sheetVisible: boolean = false;
+  @State private sheetKind: number = 0;
   @State private searchText: string = '';
   @State private isEdit: boolean = false;
   @State private isInsert: boolean = true;
@@ -176,6 +180,12 @@ struct MainPage {
   }
 
   @Builder
+  private assistantSheet() {
+    if (this.sheetKind === 0) { AssistantPanel({ model: this.assistant, voice: this.voice }) }
+    else { AnalysisPanel({ model: this.analysis }) }
+  }
+
+  @Builder
   private tab(title: string, index: number, icon: string, selectedIcon: string) {
     Column({ space: 4 }) {
       Image($rawfile(this.currentIndex === index ? selectedIcon : icon)).width(24).height(24)
@@ -244,6 +254,9 @@ struct MainPage {
             }.width('100%').layoutWeight(1).alignItems(VerticalAlign.Top)
             .padding({ left: 12, right: 12 })
           }.width('100%').height('100%')
+          HomeVoiceButton({ voice: this.voice, locked: this.isEdit || this.saving || this.deleting || this.assistant.busy,
+            onReview: () => { this.sheetKind = 0; this.sheetVisible = true; } })
+            .position({ x: '80%', y: '78%' })
           Button() { Image($rawfile(this.isEdit ? 'delete.png' : 'add.png')).width(48).height(48) }
             .width(48).height(48).backgroundColor(this.isEdit ? '#D04A35' : '#245BDB')
             .position({ x: '80%', y: '90%' }).enabled(!this.saving && !this.deleting)
@@ -252,18 +265,25 @@ struct MainPage {
       }.tabBar(this.tab('记账', 0, 'ic_01_off.svg', 'ic_01_on.svg'))
       TabContent() {
         if (this.currentIndex === 1) {
-          LedgerStatisticsPanel({ model: this.statistics, onPickMonth: () => this.pickMonth() })
+          Column() {
+            Button('AI 消费分析').fontSize(13).margin(8).onClick(() => { this.sheetKind = 1; this.sheetVisible = true; })
+            Column() {
+              LedgerStatisticsPanel({ model: this.statistics, onPickMonth: () => this.pickMonth() })
+            }.width('100%').layoutWeight(1)
+          }.width('100%').height('100%')
         }
       }.tabBar(this.tab('统计', 1, 'ic_02_off.svg', 'ic_02_on.svg'))
       TabContent() { if (this.currentIndex === 2) { RecurringBillsPanel() } }
         .tabBar(this.tab('周期账单', 2, 'ic_01_off.svg', 'ic_01_on.svg'))
       TabContent() { if (this.currentIndex === 3) { ForecastPanel() } }
         .tabBar(this.tab('支出预测', 3, 'ic_02_off.svg', 'ic_02_on.svg'))
-      TabContent() { if (this.currentIndex === 4) { AssistantWorkspace({ ledger: this.assistant, analysis: this.analysis, voice: this.voice }) } }
-        .tabBar(this.tab('AI助手', 4, 'ic_01_off.svg', 'ic_01_on.svg'))
     }.width('100%').height('100%').vertical(false).scrollable(false).backgroundColor('#F1F3F5')
     .padding({ bottom: 28 }).divider({ strokeWidth: 0.5, color: '#0D182431' })
+    .bindSheet($$this.sheetVisible, this.assistantSheet, { height: SheetSize.LARGE, showClose: true,
+      onWillDismiss: (action: DismissSheetAction) => { if (!this.assistant.busy) action.dismiss(); },
+      onDisappear: () => { this.voice.cancel('已关闭文字核对。'); this.loadAccounts(); this.statistics.refresh(); } })
     .onChange((index: number) => {
+      this.voice.cancelHold();
       this.currentIndex = index;
       if (index === 0 || index === 1) {
         this.searchText = '';

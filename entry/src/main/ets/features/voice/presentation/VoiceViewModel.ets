@@ -17,6 +17,7 @@ export class VoiceViewModel implements VoiceCancellation {
   private committed: string = '';
   private lastFinal: string = '';
   private interimSinceFinal: boolean = false;
+  private held: boolean = false;
 
   constructor(platform: VoicePlatform, clock: VoiceClock) {
     this.platform = platform;
@@ -25,6 +26,28 @@ export class VoiceViewModel implements VoiceCancellation {
 
   get active(): boolean { return this.phase !== 'idle'; }
   get unavailableReason(): string { return this.platform.unavailableReason(); }
+
+  async beginHold(): Promise<void> {
+    if (this.active || this.held || this.transcript.trim() !== '') return;
+    this.held = true;
+    await this.start();
+  }
+
+  releaseHold(): boolean {
+    if (!this.held) return false;
+    this.held = false;
+    if (this.phase === 'listening') this.finish();
+    else if (this.phase === 'permission' || this.phase === 'preparing') {
+      this.cancel('录音尚未就绪。首次授权后，请重新长按麦克风再说话。');
+    }
+    return true;
+  }
+
+  cancelHold(): void {
+    if (!this.held) return;
+    this.held = false;
+    this.cancel(this.phase === 'permission' ? '首次授权后，请重新长按麦克风再说话。' : '已取消本次录音。');
+  }
 
   async start(): Promise<void> {
     if (this.active || this.transcript.trim() !== '') return;
@@ -56,7 +79,7 @@ export class VoiceViewModel implements VoiceCancellation {
         onStart: (sessionId: string) => {
           if (!this.current(revision, sessionId) || this.phase !== 'preparing') return;
           this.phase = 'listening';
-          this.message = '正在录音，最多 55 秒。说完请点击结束并识别。';
+          this.message = '正在录音，松手后识别，最多 55 秒。';
           this.deadline(55000, () => this.finish());
         },
         onResult: (sessionId: string, text: string, isFinal: boolean) => {
@@ -110,6 +133,7 @@ export class VoiceViewModel implements VoiceCancellation {
   }
 
   cancel(message: string = '已取消本次语音录入。'): void {
+    this.held = false;
     if (!this.active) return;
     this.close();
     this.transcript = '';

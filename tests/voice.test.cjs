@@ -46,6 +46,43 @@ test('unsupported device and denied permission do not start microphone', async (
   assert.equal(denied.calls.create, 0); assert.equal(denied.model.active, false); assert.match(denied.model.message, /权限/);
 });
 
+test('hold release finishes once and returns a review signal without saving', async () => {
+  const f = fixture(); await f.model.beginHold(); assert.equal(f.model.phase, 'listening');
+  assert.equal(f.model.releaseHold(), true); assert.equal(f.model.phase, 'finishing');
+  assert.equal(f.model.releaseHold(), false); assert.equal(f.calls.finish, 1);
+  f.result('午饭18.50'); f.complete(); assert.equal(f.model.transcript, '午饭18.50');
+});
+
+test('release during permission cannot start recording after later approval', async () => {
+  const permission = deferred(), f = fixture({ permission }); const start = f.model.beginHold();
+  assert.equal(f.model.releaseHold(), true); permission.resolve(true); await start;
+  assert.equal(f.calls.start, 0); assert.equal(f.model.active, false); assert.match(f.model.message, /授权/);
+});
+
+test('release during engine creation disposes the late engine and never captures', async () => {
+  const creation = deferred(), f = fixture({ creation }); const start = f.model.beginHold();
+  await new Promise(setImmediate); f.model.releaseHold(); creation.resolve(f.engine); await start;
+  assert.equal(f.calls.start, 0); assert.equal(f.calls.shutdown, 1);
+});
+
+test('cancelled hold suppresses review and late results; next hold may start', async () => {
+  const f = fixture(); await f.model.beginHold(); f.model.cancelHold();
+  assert.equal(f.model.releaseHold(), false); f.result('迟到'); assert.equal(f.model.transcript, '');
+  await f.model.beginHold(); assert.equal(f.calls.start, 2); f.model.cancelHold();
+});
+
+test('automatic recording limit still allows release to review instead of aborting transcription', async () => {
+  const f = fixture(); await f.model.beginHold(); f.clock.fire(55000);
+  assert.equal(f.model.phase, 'finishing'); assert.equal(f.model.releaseHold(), true); assert.equal(f.calls.cancel, 0);
+  f.result('识别结果'); f.complete(); assert.equal(f.model.transcript, '识别结果');
+});
+
+test('completed automatic result remains intact when finger is finally released', async () => {
+  const f = fixture(); await f.model.beginHold(); f.clock.fire(55000); f.result('午饭'); f.complete();
+  assert.equal(f.model.releaseHold(), true); assert.equal(f.model.transcript, '午饭');
+  await f.model.beginHold(); assert.equal(f.calls.start, 1);
+});
+
 test('permission and engine creation are fenced against repeated starts', async () => {
   const permission = deferred(), f = fixture({ permission });
   const first = f.model.start(); await f.model.start(); assert.equal(f.calls.auth, 1);
