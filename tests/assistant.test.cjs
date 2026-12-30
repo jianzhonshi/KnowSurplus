@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
-const {load,Store,DatabaseSchema,AccountTable,setActiveStore}=require('./support/arkts-sqlite.cjs');
+const {load,Store,Rows,legacy,DatabaseSchema,AccountTable,setActiveStore}=require('./support/arkts-sqlite.cjs');
 const {RdbAssistantRepository}=load('features/assistant/data/RdbAssistantRepository.ets');
 const {AssistantValidation}=load('features/assistant/domain/AssistantValidation.ets');
 const {AssistantViewModel}=load('features/assistant/presentation/AssistantViewModel.ets');
@@ -13,6 +13,56 @@ test('assistant schema upgrade keeps ledger IDs and amounts, initializes notes',
  const store=new Store();store.db.exec("CREATE TABLE accountTable(id INTEGER PRIMARY KEY AUTOINCREMENT,accountType INTEGER,typeText TEXT,amount_minor INTEGER,time TEXT);INSERT INTO accountTable VALUES(4,0,'foods',1850,'2026-12-01');CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY);INSERT INTO schema_migrations VALUES(1)");
  await DatabaseSchema.ensure(store);assert.equal(store.db.prepare('SELECT amount_minor FROM accountTable').get().amount_minor,1850);
  assert.equal(store.db.prepare('SELECT note FROM accountTable').get().note,'');await DatabaseSchema.ensure(store);assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,2);store.db.close();
+});
+
+test('fresh database initializes when native bare PRAGMA returns an empty result',async()=>{
+ const store=new Store();const query=store.querySql.bind(store);
+ store.querySql=async(sql,values)=>/^PRAGMA table_info/i.test(sql)?new Rows([]):query(sql,values);
+ await DatabaseSchema.ensure(store);await DatabaseSchema.ensure(store);
+ assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,2);
+ assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM accountTable').get().n,0);
+ assert.ok(store.db.prepare("SELECT name FROM sqlite_master WHERE name='assistant_state'").get());store.db.close();
+});
+
+test('legacy amount migration uses SELECT metadata even when bare PRAGMA has no rows',async()=>{
+ const store=legacy();const query=store.querySql.bind(store);
+ store.querySql=async(sql,values)=>/^PRAGMA table_info/i.test(sql)?new Rows([]):query(sql,values);
+ await DatabaseSchema.ensure(store);
+ assert.equal(store.db.prepare('SELECT amount_minor FROM accountTable WHERE id=2').get().amount_minor,1850);
+ assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,2);store.db.close();
+});
+
+test('assistant migration still marks confirmed recurring records and preserves manual ones',async()=>{
+ const store=new Store();await DatabaseSchema.ensure(store);
+ store.db.exec("DELETE FROM schema_migrations WHERE version=2;INSERT INTO accountTable(id,accountType,typeText,amount_minor,time) VALUES(1,0,'games',2500,'2026-12-01'),(2,0,'foods',1850,'2026-12-02');INSERT INTO recurring_bills(plan_id,period,due_date,name,amount_minor,category,status,account_id) VALUES(1,'2026-12','2026-12-01','fixture',2500,'games','confirmed',1)");
+ await DatabaseSchema.ensure(store);
+ assert.equal(store.db.prepare('SELECT source FROM accountTable WHERE id=1').get().source,'recurring');
+ assert.equal(store.db.prepare('SELECT source FROM accountTable WHERE id=2').get().source,'manual');
+ assert.equal(store.db.prepare('SELECT SUM(amount_minor) AS n FROM accountTable').get().n,4350);store.db.close();
+});
+
+test('native read connection sees only committed table metadata during migration',async()=>{
+ for(const old of [false,true]){
+  const store=old?legacy():new Store();let snapshot,active=false;
+  const begin=store.beginTransaction.bind(store),commit=store.commit.bind(store),rollback=store.rollBack.bind(store),query=store.querySql.bind(store);
+  store.beginTransaction=()=>{snapshot=store.db.prepare("SELECT name FROM pragma_table_info('accountTable')").all();active=true;begin();};
+  store.commit=()=>{commit();active=false;};store.rollBack=()=>{rollback();active=false;};
+  store.querySql=async(sql,args)=>active&&sql.includes('pragma_table_info')?new Rows(snapshot):query(sql,args);
+  await DatabaseSchema.ensure(store);await DatabaseSchema.ensure(store);
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get().n,2);
+  if(old)assert.equal(store.db.prepare('SELECT amount_minor FROM accountTable WHERE id=2').get().amount_minor,1850);
+  store.db.close();
+ }
+});
+
+test('failed second version rolls back only its changes and retry never reconverts cents',async()=>{
+ const store=legacy();store.failSQL='CREATE TABLE IF NOT EXISTS assistant_state';
+ await assert.rejects(DatabaseSchema.ensure(store),/创建助手状态表/);
+ assert.equal(store.db.prepare('SELECT MAX(version) AS n FROM schema_migrations').get().n,1);
+ assert.equal(store.db.prepare('SELECT amount_minor FROM accountTable WHERE id=2').get().amount_minor,1850);
+ store.failSQL='';await DatabaseSchema.ensure(store);
+ assert.equal(store.db.prepare('SELECT MAX(version) AS n FROM schema_migrations').get().n,2);
+ assert.equal(store.db.prepare('SELECT amount_minor FROM accountTable WHERE id=2').get().amount_minor,1850);store.db.close();
 });
 test('draft restore does not write ledger and discard never creates records',async()=>{
  const {store,repo}=await setup();await repo.saveDraft(session());assert.equal((await repo.loadDraft()).entries.length,2);

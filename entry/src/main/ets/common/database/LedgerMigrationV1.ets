@@ -6,12 +6,12 @@ import { LedgerDate } from '../../features/ledger/domain/LedgerDate';
 /** Called inside DatabaseSchema's transaction. Preserves IDs and related tables. */
 export class LedgerMigrationV1 {
   static async apply(store: relationalStore.RdbStore): Promise<void> {
-    const columns = await store.querySql('PRAGMA table_info(accountTable)');
+    const columns = await store.querySql("SELECT name FROM pragma_table_info('accountTable')");
     let legacy = false;
     try {
-      while (columns.goToNextRow()) {
+      if (columns.goToFirstRow()) do {
         if (columns.getString(columns.getColumnIndex('name')) === 'amount') legacy = true;
-      }
+      } while (columns.goToNextRow());
     } finally { columns.close(); }
     if (!legacy) return;
 
