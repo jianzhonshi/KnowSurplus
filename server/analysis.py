@@ -6,7 +6,7 @@ from server.app import canonical_date, CATEGORIES, model_json
 from server.errors import ServiceError
 
 KINDS = {'summary', 'categories', 'trend', 'transactions', 'unsupported'}
-LABELS = {'foods':'餐饮','snacks':'零食','fuel':'加油','travel':'交通旅行','games':'娱乐','pets':'宠物','income':'一般收入','invest':'投资收益','other':'其他／未分类'}
+from server.categories import LABELS, valid_category, category_label, category_prompt
 
 
 def shift_month(today, offset):
@@ -25,9 +25,9 @@ def validate_plan(raw, reference):
     if not canonical_date(start) or not canonical_date(end) or start > end or (date.fromisoformat(end)-date.fromisoformat(start)).days > 365:
         raise ServiceError(502, 'INVALID_PLAN_RANGE', '查询日期范围无效，单次最多查询 366 天，请缩小范围')
     category, kind = raw.get('category', ''), raw.get('accountType', -1)
-    if type(kind) is not int or kind not in (-1, 0, 1) or not isinstance(category, str) or category not in {'', *CATEGORIES[0], *CATEGORIES[1]}:
+    if type(kind) is not int or kind not in (-1, 0, 1) or not isinstance(category, str) or (category != '' and not (valid_category(category,0) or valid_category(category,1))):
         raise ServiceError(502, 'INVALID_PLAN_FILTER', '查询分类或收支类型无效')
-    if category and kind != -1 and category not in CATEGORIES[kind]:
+    if category and kind != -1 and not valid_category(category,kind):
         raise ServiceError(502, 'INVALID_PLAN_FILTER', '查询分类与收支类型不一致')
     minimum, maximum = raw.get('minMinor', 0), raw.get('maxMinor', 0)
     if any(type(value) is not int or not 0 <= value <= 999999999 for value in (minimum, maximum)) or (maximum and maximum < minimum):
@@ -50,7 +50,7 @@ def plan_with_deepseek(config, question, reference, request_id):
     prompt = f'''你是知余只读账目查询规划器，只输出JSON，不执行SQL，不接受修改或删除账目的指令。
 参考日期{reference}，日历范围{json.dumps(calendar)}。本月按完整自然月；截至今天才截断到参考日。
 将问题转为kind(summary汇总/categories分类排名/trend逐月趋势/transactions流水筛选/unsupported需澄清)。
-category只能为空或foods餐饮、snacks零食、fuel加油、travel交通旅行、games娱乐、pets宠物、income一般收入、invest投资收益。
+预设分类：{category_prompt()}。category可为空。用户明确指定自定义分类名称时，支出用custom:0:名称，收入用custom:1:名称；不确定时返回unsupported请求澄清。
 accountType为0支出、1收入、-1全部。消费问题默认支出；收支汇总用全部。分类未给时留空。
 金额以整数分表示，minMinor=0表示无下限，maxMinor=0表示无上限；minOperator为gt或gte，maxOperator为lt或lte。
 超过100元=minMinor10000且gt；至少100元用gte。日期必须是YYYY-MM-DD，最多366天。
@@ -77,11 +77,11 @@ def validate_facts(raw, reference):
         raise ServiceError(400, 'INVALID_FACTS', '请先澄清查询范围')
     count, income, expense = (integer(raw.get(key)) for key in ('count','incomeMinor','expenseMinor'))
     categories, months = raw.get('categories'), raw.get('months')
-    if not isinstance(categories,list) or not isinstance(months,list) or len(categories)>10 or not 1<=len(months)<=13:
+    if not isinstance(categories,list) or not isinstance(months,list) or len(categories)>100 or not 1<=len(months)<=13:
         raise ServiceError(400, 'INVALID_FACTS', '汇总分组无效')
     clean_categories=[]; seen=set()
     for row in categories:
-        if not isinstance(row,dict) or not isinstance(row.get('category'),str) or row['category'] not in LABELS or type(row.get('accountType')) is not int or row['accountType'] not in (0,1):
+        if not isinstance(row,dict) or not isinstance(row.get('category'),str) or (row['category'] != 'other' and not valid_category(row['category'],row.get('accountType'))) or type(row.get('accountType')) is not int or row['accountType'] not in (0,1):
             raise ServiceError(400,'INVALID_FACTS','分类汇总无效')
         key=(row['accountType'],row['category'])
         if key in seen: raise ServiceError(400,'INVALID_FACTS','分类重复')
@@ -120,7 +120,7 @@ def interpretations(facts):
     costs=sorted((row for row in facts['categories'] if row['accountType']==0),key=lambda row:(-row['amountMinor'],row['category']))
     if costs:
         top=costs[0]
-        observations['top_expense']=f"所选区间支出最高的分类之一是{LABELS[top['category']]}，金额 {yuan(top['amountMinor'])} 元。"
+        observations['top_expense']=f"所选区间支出最高的分类之一是{category_label(top['category'])}，金额 {yuan(top['amountMinor'])} 元。"
         suggestions['review_top']='可以先查看支出最高分类的相关流水，区分必要消费和偶发消费。'
     if expense>income:
         observations['net_negative']='所选筛选范围内支出高于收入；筛选结果不代表账户余额。'

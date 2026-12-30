@@ -1,3 +1,4 @@
+import { CategoryPicker } from '../../../common/categories/CategoryPicker';
 import { ASSISTANT_CATEGORIES, AssistantCategory, AssistantDraft } from '../domain/AssistantModels';
 import { LedgerDate } from '../../ledger/domain/LedgerDate';
 
@@ -29,14 +30,7 @@ export struct AssistantDraftCard {
       TextInput({ text: this.draft.amountText, placeholder: '金额（元），最多两位小数' })
         .type(InputType.NUMBER_DECIMAL).enabled(!this.locked)
         .onChange((value: string) => this.onChange('amountText', value))
-      Flex({ wrap: FlexWrap.Wrap }) {
-        ForEach(ASSISTANT_CATEGORIES.filter((category: AssistantCategory) => category.accountType === this.draft.accountType),
-          (category: AssistantCategory) => {
-            Button(category.label).fontSize(12).margin({ right: 6, bottom: 6 })
-              .backgroundColor(this.draft.category === category.key ? '#245BDB' : '#98A2B3')
-              .enabled(!this.locked).onClick(() => this.onChange('category', category.key))
-          }, (category: AssistantCategory) => category.key)
-      }.width('100%')
+      CategoryPicker({ accountType: this.draft.accountType, selected: this.draft.category, locked: this.locked, onSelect: (key: string) => this.onChange('category', key) })
       Button(this.draft.date === '' ? '请选择记账日期' : LedgerDate.caption(this.draft.date)).fontSize(13)
         .enabled(!this.locked).onClick(() => this.pickDate())
       TextInput({ text: this.draft.note, placeholder: '备注（可选）' }).maxLength(200).enabled(!this.locked)

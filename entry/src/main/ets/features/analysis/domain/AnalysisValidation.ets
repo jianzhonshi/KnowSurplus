@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import { ASSISTANT_CATEGORIES } from '../../assistant/domain/AssistantModels';
 import { AssistantValidation } from '../../assistant/domain/AssistantValidation';
 import { LedgerDate } from '../../ledger/domain/LedgerDate';
@@ -9,8 +10,8 @@ export class AnalysisValidation {
       typeof plan.startDate !== 'string' || typeof plan.endDate !== 'string' || !AssistantValidation.isDate(plan.startDate) ||
       !AssistantValidation.isDate(plan.endDate) || plan.startDate > plan.endDate ||
       !Number.isInteger(plan.accountType) || [-1, 0, 1].indexOf(plan.accountType) < 0 ||
-      typeof plan.category !== 'string' || (plan.category !== '' && !ASSISTANT_CATEGORIES.some((item) =>
-        item.key === plan.category && (plan.accountType === -1 || item.accountType === plan.accountType))) ||
+      typeof plan.category !== 'string' || (plan.category !== '' && !Categories.valid(plan.category, 0) && !Categories.valid(plan.category, 1)) ||
+      (plan.category !== '' && plan.accountType !== -1 && !Categories.valid(plan.category, plan.accountType)) ||
       !Number.isSafeInteger(plan.minMinor) || !Number.isSafeInteger(plan.maxMinor) || plan.minMinor < 0 || plan.maxMinor < 0 ||
       plan.minMinor > 999999999 || plan.maxMinor > 999999999 || (plan.maxMinor > 0 && plan.maxMinor < plan.minMinor) ||
       ['gt', 'gte'].indexOf(plan.minOperator) < 0 || ['lt', 'lte'].indexOf(plan.maxOperator) < 0 ||

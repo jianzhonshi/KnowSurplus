@@ -1,3 +1,4 @@
+import { BUILTIN_CATEGORIES, Category } from '../../../common/categories/Categories';
 import AccountData from '../../../viewmodel/AccountData';
 
 export interface AssistantConnection { serverUrl: string; accessToken: string; }
@@ -39,11 +40,6 @@ export interface AssistantRepository {
   importEntries(session: AssistantSession): Promise<number[]>;
 }
 export interface AssistantCategory { key: string; label: string; accountType: number; }
-export const ASSISTANT_CATEGORIES: AssistantCategory[] = [
-  { key: 'foods', label: '餐饮', accountType: 0 }, { key: 'snacks', label: '零食', accountType: 0 },
-  { key: 'fuel', label: '加油', accountType: 0 }, { key: 'travel', label: '交通旅行', accountType: 0 },
-  { key: 'games', label: '娱乐', accountType: 0 }, { key: 'pets', label: '宠物', accountType: 0 },
-  { key: 'income', label: '一般收入', accountType: 1 }, { key: 'invest', label: '投资收益', accountType: 1 }
-];
+export const ASSISTANT_CATEGORIES: AssistantCategory[] = BUILTIN_CATEGORIES.map((item: Category): AssistantCategory => ({ key: item.key, label: item.label, accountType: item.accountType }));
 
 export interface AssistantEntryRepository { insert(entries: AccountData[]): Promise<number[]>; }

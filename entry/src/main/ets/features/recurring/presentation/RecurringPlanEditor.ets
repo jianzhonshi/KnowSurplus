@@ -1,3 +1,4 @@
+import { CategoryPicker } from '../../../common/categories/CategoryPicker';
 import { PlanDraft } from '../domain/RecurringModels';
 import { MonthlySchedule } from '../domain/MonthlySchedule';
 import { PayList, TextList } from '../../../viewmodel/AccountList';
@@ -59,14 +60,7 @@ export struct RecurringPlanEditor {
               .onChange((value: string) => this.day = value)
           }.width('100%')
           Text('支出分类').fontSize(15).width('100%')
-          Flex({ wrap: FlexWrap.Wrap }) {
-            ForEach(PayList, (item: AccountItem) => {
-              Button(TextList[item.typeText]).fontSize(13).margin({ right: 8, bottom: 8 })
-                .backgroundColor(this.category === item.typeText ? '#245BDB' : '#F2F4F7')
-                .fontColor(this.category === item.typeText ? Color.White : '#475467')
-                .enabled(!this.busy).onClick(() => this.category = item.typeText)
-            }, (item: AccountItem) => item.typeText)
-          }.width('100%')
+          CategoryPicker({ accountType: 0, selected: this.category, locked: this.busy, onSelect: (key: string) => this.category = key })
           Row() {
             Text('起始日期').fontSize(15)
             Blank()

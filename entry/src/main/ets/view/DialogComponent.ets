@@ -1,3 +1,4 @@
+import { CategoryPicker } from '../common/categories/CategoryPicker';
 import { Money } from '../common/utils/Money';
 
 
@@ -117,214 +118,26 @@ export struct DialogComponent {
     this.curType = item.typeText;
   }
 
-  // 构建方法，用于创建和配置用户界面组件
   build() {
-    // 定义一个列组件，包含一个图像，并且点击该图像可以关闭当前控制器
-    Column() {
-      // 加载并显示一个名为'half.png'的图像
-      Image($rawfile('half.png'))// 设置图像的宽度
-        .width($r('app.float.component_size_L'))// 设置图像的高度
-        .height($r('app.float.component_size_S'))// 当图像被点击时，关闭当前控制器（如果存在）
-        .onClick(() => {
-          if (!this.saving) this.controller?.close();
-        })
-
-
-      /**
-       * 创建一个标签页组件，用于展示不同类型的账户信息
-       * @param {Object} props - 组件属性对象
-       * @param {number} props.index - 当前激活的标签页索引
-       * @param {string[]} props.payList - 支付账户列表
-       * @param {string[]} props.earnList - 收入账户列表
-       * @param {function} props.selectAccount - 选择账户时的回调函数
-       * @param {function} props.TabBuilder - 用于构建标签栏的函数
-       */
-      Tabs({ barPosition: BarPosition.Start, index: this.curIndex }) {
-        // 构建第一个标签页的内容，展示支付账户信息
-        TabContent() {
-          Scroll(this.scroller) {
-            Row() {
-              ForEach(this.payList, (item: AccountItem) => {
-                Column() {
-                  // 根据当前选中的类型决定显示哪个图标
-                  Image(this.curType === item.typeText ? item.iconSelected : item.icon)
-                    .width($r('app.float.image_size'))
-                    .aspectRatio(CommonConstants.FULL_SIZE)
-
-                  // 显示账户类型的文本，高亮当前选中的类型
-                  Text(TextList[item.typeText])
-                    .fontSize($r('app.float.font_size_S'))
-                    .fontColor(this.curType === item.typeText ? Color.White : $r('app.color.main_color'))
-                    .margin({ top: $r('app.float.edge_size_S') })
-                }
-                .width($r('app.float.component_size_LP'))
-                .aspectRatio(CommonConstants.FULL_SIZE)
-                .padding({ top: $r('app.float.edge_size_M') })
-                .margin({ top: $r('app.float.edge_size_MP'), left: $r('app.float.edge_size_M') })
-                .align(Alignment.TopStart)
-                .backgroundColor(this.curType === item.typeText ? $r('app.color.main_color') :
-                $r('app.color.background_color'))
-                .borderRadius($r('app.float.radius_size_S'))
-                .onClick(() => {
-                  this.selectAccount(item);
-                })
-              })
-            }
-          }
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
-        }
-        .tabBar(this.TabBuilder(0))
-        .margin({ bottom: $r('app.float.edge_size_LP') })
-
-        // 构建第二个标签页的内容，展示收入账户信息
-        TabContent() {
-          Scroll(this.scroller) {
-            Row() {
-              ForEach(this.earnList, (item: AccountItem) => {
-                Column() {
-                  // 根据当前选中的类型决定显示哪个图标
-                  Image(this.curType === item.typeText ? item.iconSelected : item.icon)
-                    .width($r('app.float.image_size'))
-                    .aspectRatio(CommonConstants.FULL_SIZE)
-
-                  // 显示账户类型的文本，高亮当前选中的类型
-                  Text(TextList[item.typeText])
-                    .fontSize($r('app.float.font_size_S'))
-                    .fontColor(this.curType === item.typeText ? Color.White : $r('app.color.main_color'))
-                    .margin({ top: $r('app.float.edge_size_S') })
-                }
-                .width($r('app.float.component_size_LP'))
-                .aspectRatio(CommonConstants.FULL_SIZE)
-                .padding({ top: $r('app.float.edge_size_M') })
-                .margin({ top: $r('app.float.edge_size_MP'), left: $r('app.float.edge_size_M') })
-                .align(Alignment.TopStart)
-                .backgroundColor(this.curType === item.typeText ? $r('app.color.main_color') :
-                $r('app.color.background_color'))
-                .borderRadius($r('app.float.radius_size_S'))
-                .onClick(() => {
-                  this.selectAccount(item);
-                })
-              })
-            }
-          }
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
-        }
-        // 设置底部标签栏，参数为1表示这是标签栏的第1个子项
-        .tabBar(this.TabBuilder(1))
-        // 设置底部边距为全局浮动物体边缘大小的LP值，以确保不会与底部其他元素重叠
-        .margin({ bottom: $r('app.float.edge_size_LP') })
-      }
-      // 设置宽度为全屏宽度
-      .width(CommonConstants.FULL_WIDTH)
-      // 设置高度为标签栏的标准高度
-      .height(CommonConstants.TABS_HEIGHT)
-      // 设置为水平方向，因为默认就是水平方向，所以这里主要是为了强调或未来可能的改变预留
-      .vertical(false)
-      // 设置标签栏模式为固定模式，以确保在滚动时标签栏保持不动
-      .barMode(BarMode.Fixed).enabled(!this.saving)
-      // 当标签切换时触发onChange回调，更新当前标签索引
-      .onChange((index) => {
-        // 将当前索引设置为切换到的标签索引
-        this.curIndex = index;
-      })
-
-      // 标签在左，金额和日期在右，保持每行垂直居中。
-      Column() {
-        Row() {
-          Text($r('app.string.count_text'))
-            .width(64)
-            .fontSize($r('app.float.font_size_M'))
-            .fontColor(Color.Black)
-
-          TextInput({
-            placeholder: $r('app.string.input_text'),
-            text: this.inputAmount
-          })
-            .layoutWeight(1)
-            .height(48)
-            .fontSize($r('app.float.font_size_M'))
-            .textAlign(TextAlign.End)
-            .padding({ left: 12, right: 0 })
-            .backgroundColor(Color.Transparent)
-            .type(InputType.NUMBER_DECIMAL).enabled(!this.saving)
-            .onChange((value: string) => {
-              this.inputAmount = value;
-            })
-        }
-        .width(CommonConstants.FULL_WIDTH)
-        .height(52)
-        .alignItems(VerticalAlign.Center)
-        .border({ width: { bottom: 0.5 }, color: '#F1F3F5' })
-
-        Row() {
-          Text($r('app.string.Time'))
-            .width(64)
-            .fontSize($r('app.float.font_size_M'))
-            .fontColor(Color.Black)
-
-          Text(LedgerDate.caption(this.entryDate))
-            .layoutWeight(1)
-            .fontSize($r('app.float.font_size_M'))
-            .textAlign(TextAlign.End)
-            .maxLines(1)
-        }
-        .width(CommonConstants.FULL_WIDTH)
-        .height(52)
-        .alignItems(VerticalAlign.Center)
-        .onClick(() => {
-          this.showDatePickerDialog();
-        })
-      }
-      .width(CommonConstants.FULL_WIDTH)
-      .padding({
-        left: $r('app.float.font_size_L'),
-        right: $r('app.float.font_size_L'),
-        top: $r('app.float.edge_size_S')
-      })
-
-      /**
-       * 创建一个确认按钮，用于在界面中确认操作
-       * 该按钮根据当前的语言资源文件设置确认文本，并在点击时执行确认逻辑
-       * 如果账户类型文本为空或当前索引与新账户的账户类型不匹配，则显示提示信息
-       * 金额校验后等待数据库保存结果；成功关闭，失败保留草稿并展示提示。
-       */
-      Column() {
-        if (this.errorMessage !== '') {
-          Text(this.errorMessage).fontSize(12).fontColor('#B42318').padding({ left: 12, right: 12, bottom: 8 })
-        }
-        Button() {
-          Text(this.saving ? '保存中…' : $r('app.string.confirm_text'))
-            .fontSize($r('app.float.font_size_M'))
-            .fontColor(Color.White)
-        }
-        .width(CommonConstants.FULL_WIDTH)
-        .height($r('app.float.component_size_M'))
-        .enabled(!this.saving)
-        .onClick(() => this.submit())
-      }
-      
-      // 设置布局权重为充满整个屏幕
-      .layoutWeight(CommonConstants.FULL_SIZE)
-      // 设置底部、左边和右边的内边距为字体大小L
-      .padding({
-        bottom: $r('app.float.font_size_L'),
-        left: $r('app.float.font_size_L'),
-        right: $r('app.float.font_size_L')
-      })
-      // 设置内容对齐方式为末尾对齐
-      .justifyContent(FlexAlign.End)
-    }
-    // 设置宽度为充满整个屏幕
-    .width(CommonConstants.FULL_WIDTH)
-    // 设置高度为对话框标准高度
-    .height(CommonConstants.DIALOG_HEIGHT)
-    // 设置圆角边框，只在顶部的左右两个角有圆角
-    .borderRadius({ topLeft: $r('app.float.font_size_L'), topRight: $r('app.float.font_size_L') })
-    // 设置背景颜色为白色
-    .backgroundColor(Color.White)
-    // 设置对齐方式为屏幕的右下角
-    .align(Alignment.BottomEnd)
+    Column({ space: 12 }) {
+      Row({ space: 12 }) {
+        Button('支出').backgroundColor(this.curIndex === 0 ? '#245BDB' : '#98A2B3').enabled(!this.saving).onClick(() => this.curIndex = 0)
+        Button('收入').backgroundColor(this.curIndex === 1 ? '#245BDB' : '#98A2B3').enabled(!this.saving).onClick(() => this.curIndex = 1)
+        Blank()
+        Button('取消').enabled(!this.saving).onClick(() => this.controller?.close())
+      }.width('100%')
+      Scroll() {
+        CategoryPicker({ accountType: this.curIndex, selected: this.curType, locked: this.saving,
+          onSelect: (key: string) => { this.curType = key; this.newAccount.typeText = key; this.newAccount.accountType = this.curIndex; } })
+      }.width('100%').layoutWeight(1).align(Alignment.TopStart)
+      Row() {
+        Text('金额（元）').width(80)
+        TextInput({ text: this.inputAmount, placeholder: '请输入金额' }).type(InputType.NUMBER_DECIMAL).layoutWeight(1)
+          .enabled(!this.saving).onChange((value: string) => this.inputAmount = value)
+      }.width('100%')
+      Button(LedgerDate.caption(this.entryDate)).width('100%').enabled(!this.saving).onClick(() => this.showDatePickerDialog())
+      if (this.errorMessage !== '') { Text(this.errorMessage).fontSize(12).fontColor('#B42318').width('100%') }
+      Button(this.saving ? '保存中…' : '确定').width('100%').enabled(!this.saving).onClick(() => this.submit())
+    }.width('100%').height('78%').padding(16).backgroundColor(Color.White).borderRadius({ topLeft: 20, topRight: 20 })
   }
 }

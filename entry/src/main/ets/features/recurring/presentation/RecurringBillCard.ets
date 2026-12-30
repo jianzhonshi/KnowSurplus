@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import { RecurringBill, BillStatus } from '../domain/RecurringModels';
 import { Money } from '../domain/Money';
 import { TextList } from '../../../viewmodel/AccountList';
@@ -16,7 +17,7 @@ export struct RecurringBillCard {
         Text(`¥${Money.format(this.bill.amountMinor)}`).fontSize(20).fontColor('#D92D20').margin({ left: 12 })
       }.width('100%')
       Row() {
-        Text(TextList[this.bill.category]).fontSize(13).fontColor('#667085')
+        Text(Categories.label(this.bill.category)).fontSize(13).fontColor('#667085')
         Blank()
         Text(`${this.bill.dueDate} 到期`).fontSize(13).fontColor('#667085')
       }.width('100%')

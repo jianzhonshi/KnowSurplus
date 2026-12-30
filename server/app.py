@@ -20,7 +20,7 @@ from server.errors import ServiceError
 
 MAX_TEXT = 2000
 MAX_ENTRIES = 20
-CATEGORIES = {0: {'foods', 'snacks', 'fuel', 'travel', 'games', 'pets'}, 1: {'income', 'invest'}}
+from server.categories import CATEGORIES, category_prompt
 
 
 def load_env(path: Path) -> None:
@@ -144,7 +144,7 @@ def system_prompt(reference: str) -> str:
 最多提取20笔，保持原文顺序；同一描述多笔收支分别返回，不自行拆分总金额或凑数。
 参考日期为{reference}；今天={reference}，昨天={(today-timedelta(days=1)).isoformat()}，前天={(today-timedelta(days=2)).isoformat()}。
 未写日期的实际消费可按参考日期处理，并在warnings提示；不明确的日期留空，不猜测。
-accountType:0支出、1收入、-1不明确。支出分类foods餐饮、snacks零食、fuel汽车加油、travel交通旅行、games娱乐、pets宠物；收入income工资等收入、invest投资收益。
+accountType:0支出、1收入、-1不明确。预设分类：{category_prompt()}。只选择预设分类，不创造自定义分类。
 分类无法对应时category留空，金额缺失、不确定或为外币时amountText留空并提示，不能编造。
 中文金额如十八块五转换为18.50；amountText必须是正数人民币元字符串且最多两位小数。
 date必须是2000至2100年的YYYY-MM-DD或空字符串。note简要保留用途，最多200字。

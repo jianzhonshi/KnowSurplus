@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import { ForecastExpense } from '../domain/ForecastModels';
 import { Money } from '../../recurring/domain/Money';
 import { TextList } from '../../../viewmodel/AccountList';
@@ -12,9 +13,9 @@ export struct ForecastExpenseCard {
     Column({ space: 8 }) {
       Row() {
         if (TextList[this.expense.category]) {
-          Text(TextList[this.expense.category]).fontSize(15).layoutWeight(1)
+          Text(Categories.label(this.expense.category)).fontSize(15).layoutWeight(1)
         } else {
-          Text(this.expense.category).fontSize(15).layoutWeight(1)
+          Text(Categories.label(this.expense.category)).fontSize(15).layoutWeight(1)
         }
         Text(`¥${Money.format(this.expense.amountMinor)}`).fontSize(16)
       }.width('100%')

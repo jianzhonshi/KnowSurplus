@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import { BillRepository, PlanRepository } from '../domain/RecurringRepositories';
 import { BillStatus, PlanDraft, PlanStatus, RecurringPlan, RecurringSnapshot } from '../domain/RecurringModels';
 import { Money } from '../domain/Money';
@@ -36,8 +37,7 @@ export class RecurringBillingService {
     if (name.length === 0 || name.length > 40) {
       throw new Error('计划名称应为 1 至 40 个字符');
     }
-    const allowed = ['foods', 'snacks', 'fuel', 'travel', 'games', 'pets'];
-    if (allowed.indexOf(draft.category) < 0) {
+    if (!Categories.valid(draft.category, 0)) {
       throw new Error('请选择有效的支出分类');
     }
     if (!Number.isInteger(draft.dayOfMonth) || draft.dayOfMonth < 1 || draft.dayOfMonth > 31) {

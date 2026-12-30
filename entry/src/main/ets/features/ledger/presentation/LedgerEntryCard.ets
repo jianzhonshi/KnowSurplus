@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import AccountData from '../../../viewmodel/AccountData';
 import { ImageList, TextList } from '../../../viewmodel/AccountList';
 import { LedgerDate } from '../domain/LedgerDate';
@@ -14,8 +15,8 @@ export struct LedgerEntryCard {
     Column({ space: 8 }) {
       Text(LedgerDate.caption(this.account.time)).fontSize(11).fontColor('#98A2B3').width('100%')
       Row({ space: 12 }) {
-        Image(ImageList[this.account.typeText]).width(36).height(36)
-        Text(TextList[this.account.typeText]).fontSize(15).layoutWeight(1)
+        Image(ImageList[this.account.typeText] ?? $rawfile('games.png')).width(36).height(36)
+        Text(Categories.label(this.account.typeText)).fontSize(15).layoutWeight(1)
         if (this.editing) {
           Toggle({ type: ToggleType.Checkbox }).onChange((value: boolean) => this.onSelect(value))
         } else {

@@ -1,3 +1,4 @@
+import { BUILTIN_CATEGORIES, Category } from '../../../common/categories/Categories';
 import { relationalStore } from '@kit.ArkData';
 import { DatabaseConnection } from '../../../common/database/DatabaseConnection';
 import AccountData from '../../../viewmodel/AccountData';
@@ -7,8 +8,9 @@ import { AnalysisValidation } from '../domain/AnalysisValidation';
 const VALID = "accountType IN (0,1) AND typeof(amount_minor) = 'integer' AND amount_minor > 0 AND amount_minor <= 9007199254740991 " +
   "AND length(time) = 10 AND time GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(time, '+0 days') = time";
 const LEDGER = `WITH ledger AS (SELECT id,accountType,amount_minor,time,note,source,
-  CASE WHEN (accountType=0 AND typeText IN ('foods','snacks','fuel','travel','games','pets')) OR
-    (accountType=1 AND typeText IN ('income','invest')) THEN typeText ELSE 'other' END AS category
+  CASE WHEN (accountType=0 AND typeText IN (${BUILTIN_CATEGORIES.filter((item: Category) => item.accountType === 0).map((item: Category) => "'" + item.key + "'").join(',')})) OR
+    (accountType=1 AND typeText IN (${BUILTIN_CATEGORIES.filter((item: Category) => item.accountType === 1).map((item: Category) => "'" + item.key + "'").join(',')})) OR
+    (substr(typeText,1,9) = 'custom:' || accountType || ':' AND length(substr(typeText,10)) BETWEEN 1 AND 16) THEN typeText ELSE 'other' END AS category
   FROM accountTable WHERE ${VALID}) `;
 
 export class RdbAnalysisRepository implements AnalysisRepository {

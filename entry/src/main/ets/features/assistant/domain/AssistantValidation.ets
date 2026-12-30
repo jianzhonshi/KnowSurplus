@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import AccountData from '../../../viewmodel/AccountData';
 import { Money } from '../../../common/utils/Money';
 import { LedgerDate } from '../../ledger/domain/LedgerDate';
@@ -56,7 +57,7 @@ export class AssistantValidation {
     const selected = session.entries.filter((entry: AssistantDraft) => entry.selected);
     if (selected.length === 0) throw new Error('请至少勾选一笔要入账的记录');
     return selected.map((entry: AssistantDraft, index: number): AccountData => {
-      if (!ASSISTANT_CATEGORIES.some((category) => category.key === entry.category && category.accountType === entry.accountType)) {
+      if (!Categories.valid(entry.category, entry.accountType)) {
         throw new Error(`第 ${index + 1} 笔：请选择收入／支出和对应分类`);
       }
       if (!AssistantValidation.isDate(entry.date)) throw new Error(`第 ${index + 1} 笔：请选择有效日期`);

@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import { AnalysisCategory, AnalysisItem, AnalysisMonth } from '../domain/AnalysisModels';
 import { AnalysisViewModel } from './AnalysisViewModel';
 import { ASSISTANT_CATEGORIES } from '../../assistant/domain/AssistantModels';
@@ -8,7 +9,7 @@ import { Money } from '../../../common/utils/Money';
 export struct AnalysisPanel {
   @ObjectLink model: AnalysisViewModel;
   @State private recordsVisible: boolean = false;
-  private label(key: string): string { return ASSISTANT_CATEGORIES.find((item) => item.key === key)?.label ?? '其他／未分类'; }
+  private label(key: string): string { return Categories.label(key); }
 
   @Builder
   private records() {

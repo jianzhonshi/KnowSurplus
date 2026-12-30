@@ -1,3 +1,4 @@
+import { Categories } from '../../../common/categories/Categories';
 import { McBarChart, McPieChart } from '@mcui/mccharts';
 import { LedgerStatisticsViewModel } from './LedgerStatisticsViewModel';
 import { LedgerMonthSummary } from './LedgerMonthSummary';
@@ -9,8 +10,7 @@ export struct LedgerStatisticsPanel {
   onPickMonth: () => void = () => {};
 
   private categoryLabel(key: string): string {
-    try { return this.getUIContext().getHostContext()?.resourceManager.getStringByNameSync(key) ?? key; }
-    catch (_) { return key; }
+    return Categories.label(key);
   }
 
   build() {
