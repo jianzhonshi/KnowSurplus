@@ -88,32 +88,32 @@ test('plan edits preserve generated snapshots and lifecycle cursor',async()=>{
   assert.deepEqual(store.db.prepare('SELECT amount_minor FROM recurring_bills ORDER BY period').all().map(b=>b.amount_minor),[1850,2500]);
   await assert.rejects(plans.save({...existing,startsOn:'2024-02-01'}),/起始日期/);store.db.close();
 });
-test('daily baseline includes current days, excludes future/out-of-window expenses and weights by calendar days',()=>{
+test('daily baseline uses only the previous month and its full calendar days',()=>{
   const report=ForecastCalculator.calculate({expenses:[expense(1,'2026-09-01',10000),
     expense(2,'2026-09-02',3000,{recurring:true}),expense(3,'2026-09-03',2000,{excluded:true}),
     expense(4,'2026-11-01',9000),expense(5,'2026-12-01',99999),expense(6,'2027-01-01',99999)],
-    plans:[],bills:[],invalidRecords:0},'2026-12-27',3);
-  assert.deepEqual(Array.from(report.samples,s=>s.variableMinor),[0,9000,99999]);
-  assert.equal(report.historyDays,88);assert.equal(report.historyVariableMinor,108999);
-  assert.equal(report.dailyAverageMinor,108999/88);assert.equal(report.expenses.length,2);
-  assert.equal(report.historyStartsOn,'2026-10-01');assert.equal(report.historyEndsOn,'2026-12-27');
-  assert.deepEqual(Array.from(report.months,m=>m.variableMinor),[Math.round(108999*31/88),Math.round(108999*28/88),Math.round(108999*31/88)]);
+    plans:[],bills:[],invalidRecords:0},'2026-12-27');
+  assert.deepEqual(Array.from(report.samples,s=>s.variableMinor),[9000]);
+  assert.equal(report.historyDays,30);assert.equal(report.historyVariableMinor,9000);
+  assert.equal(report.dailyAverageMinor,300);assert.equal(report.expenses.length,1);
+  assert.equal(report.historyStartsOn,'2026-11-01');assert.equal(report.historyEndsOn,'2026-11-30');
+  assert.deepEqual(Array.from(report.months,m=>m.variableMinor),[9300,8400,9300]);
   assert.deepEqual(Array.from(report.months,m=>m.period),['2027-01','2027-02','2027-03']);
 });
 test('forecast snapshots override plan edits, skips suppress projections, no history stays explicit',()=>{
   const report=ForecastCalculator.calculate({expenses:[],plans:[plan({startsOn:'2026-01-01',nextPeriod:'2027-01'})],
     bills:[{planId:1,period:'2027-01',dueDate:'2027-01-31',name:'旧快照',amountMinor:990,status:'pending'},
-      {planId:1,period:'2027-02',dueDate:'2027-02-28',name:'跳过',amountMinor:990,status:'skipped'}],invalidRecords:0},'2026-12-27',3);
+      {planId:1,period:'2027-02',dueDate:'2027-02-28',name:'跳过',amountMinor:990,status:'skipped'}],invalidRecords:0},'2026-12-27');
   assert.equal(report.hasHistory,false);assert.deepEqual(Array.from(report.months,m=>m.fixedMinor),[990,0,1850]);
 });
 test('sample exclusions persist and restore without changing ledger totals',async()=>{
   const {store,connection}=await setup();const id=await store.insert('accountTable',{accountType:0,typeText:'foods',amount_minor:5000,time:'2026-11-01'});
   const repo=new RdbForecastRepository(connection);const service=new ExpenseForecastService(repo);
-  assert.equal((await service.forecast(3,'2026-12-27')).dailyAverageMinor,5000/57);
+  assert.equal((await service.forecast('2026-12-27')).dailyAverageMinor,5000/30);
   await service.setExcluded(id,true);await service.setExcluded(id,true);
-  assert.equal((await new ExpenseForecastService(new RdbForecastRepository(connection)).forecast(3,'2026-12-27')).dailyAverageMinor,0);
+  assert.equal((await new ExpenseForecastService(new RdbForecastRepository(connection)).forecast('2026-12-27')).dailyAverageMinor,0);
   assert.equal((await new RdbStatisticsRepository(connection).read(2026,11)).summary.expenseMinor,5000);
-  await service.setExcluded(id,false);assert.equal((await service.forecast(3,'2026-12-27')).dailyAverageMinor,5000/57);store.db.close();
+  await service.setExcluded(id,false);assert.equal((await service.forecast('2026-12-27')).dailyAverageMinor,5000/30);store.db.close();
 });
 test('recurring save stays successful if only list reload fails and can recover',async()=>{
   let writes=0;const service={save:async()=>{writes++;},load:async()=>{throw new Error('read failure');}};
@@ -128,7 +128,7 @@ test('recurring ViewModel rejects a second click while the first action is pendi
   const first=model.save({},0);assert.equal(await model.save({},0),false);gate.resolve();await first;assert.equal(writes,1);
 });
 test('forecast distinguishes saved exclusions from failed recomputation, then recovers',async()=>{
-  let writes=0;const report=ForecastCalculator.calculate({expenses:[],plans:[],bills:[],invalidRecords:0},'2026-12-27',3);
+  let writes=0;const report=ForecastCalculator.calculate({expenses:[],plans:[],bills:[],invalidRecords:0},'2026-12-27');
   const service={setExcluded:async()=>{writes++;},forecast:async()=>{throw new Error('read failure');}};
   const model=new ForecastViewModel(service);model.stale=false;model.loaded=true;
   await model.exclude(1,true);assert.equal(writes,1);assert.match(model.errorMessage,/已保存/);assert.equal(model.stale,true);

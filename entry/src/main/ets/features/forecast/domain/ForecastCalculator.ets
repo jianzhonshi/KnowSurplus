@@ -4,9 +4,9 @@ import { HistoricalBaseline } from './HistoricalBaseline';
 import { FixedExpenseProjection } from './FixedExpenseProjection';
 
 export class ForecastCalculator {
-  static calculate(source: ForecastSource, asOf: string, lookback: number): ForecastReport {
+  static calculate(source: ForecastSource, asOf: string): ForecastReport {
     const currentPeriod = asOf.slice(0, 7);
-    const samples = HistoricalBaseline.samples(source.expenses, asOf, lookback);
+    const samples = HistoricalBaseline.samples(source.expenses, asOf);
     const days = HistoricalBaseline.days(samples);
     const historyTotal = HistoricalBaseline.total(samples);
     const dailyAverage = HistoricalBaseline.dailyAverage(samples);
@@ -21,12 +21,13 @@ export class ForecastCalculator {
         totalMinor: fixed + variable, fixedItems: fixedItems });
     }
     const earliest = samples.length === 0 ? '' : samples[0].startsOn;
+    const latest = samples.length === 0 ? '' : samples[0].endsOn;
     const expenses = source.expenses.filter((expense: ForecastExpense) =>
-      earliest !== '' && expense.date >= earliest && expense.date <= asOf)
+      earliest !== '' && expense.date >= earliest && expense.date <= latest)
       .sort((left: ForecastExpense, right: ForecastExpense) => right.date.localeCompare(left.date) || right.id - left.id);
-    return { asOf: asOf, lookback: lookback, hasHistory: days > 0, dailyAverageMinor: dailyAverage,
+    return { asOf: asOf, hasHistory: days > 0, dailyAverageMinor: dailyAverage,
       historyVariableMinor: historyTotal, historyDays: days, historyStartsOn: earliest,
-      historyEndsOn: days > 0 ? asOf : '',
+      historyEndsOn: latest,
       samples: samples, months: months, expenses: expenses, invalidRecords: source.invalidRecords };
   }
 }

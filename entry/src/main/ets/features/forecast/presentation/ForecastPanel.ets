@@ -20,7 +20,7 @@ export struct ForecastPanel {
         Text('历史样本明细').fontSize(20).fontWeight(FontWeight.Bold).layoutWeight(1)
         Button('返回').fontSize(14).enabled(!this.model.busy).onClick(() => this.expensesVisible = false)
       }.width('100%')
-      Text('排除只影响预测，不修改原账目。周期入账已自动剔除；这里列出本次采样日期内的支出，包含本月至今。')
+      Text('排除只影响预测，不修改原账目。周期入账已自动剔除；这里只列出上一个自然月的支出。')
         .fontSize(13).fontColor('#667085').width('100%')
       if (this.model.errorMessage !== '') {
         Text(this.model.errorMessage).fontSize(13).fontColor('#B42318')
@@ -67,7 +67,7 @@ export struct ForecastPanel {
             .fontSize(11).fontColor('#667085').width('100%')
         }.width('100%')
       }, (sample: HistoricalSample) => sample.period)
-      Text('窗口包含本月至今，最早从历史首笔支出当天开始。没有消费的日期也计入天数，未来日期不参与。手动记录但未关联周期账单的固定费用，需要在样本中自行排除。')
+      Text('仅采样上一个完整自然月，日均为上月非固定支出除以上月总天数，零消费日也计入。本月和更早月份均不参与。手动记录但未关联周期账单的固定费用，需要在样本中自行排除。')
         .fontSize(12).fontColor('#667085').lineHeight(18).width('100%')
       Text('固定支出按当前有效计划推算，考虑起止日期和短月月末；已有账单优先使用快照，已跳过的账单不再计入。')
         .fontSize(12).fontColor('#667085').lineHeight(18).width('100%')
@@ -84,15 +84,7 @@ export struct ForecastPanel {
         Button(this.model.busy ? '计算中…' : '重新计算').fontSize(13).backgroundColor('#245BDB')
           .enabled(!this.model.busy).onClick(() => this.model.refresh())
       }.width('100%')
-      Row({ space: 8 }) {
-        Text('历史窗口（含本月）').fontSize(13).fontColor('#667085')
-        ForEach([3, 6], (window: number) => {
-          Button(`${window} 个月`).fontSize(13)
-            .backgroundColor(this.model.lookback === window ? '#245BDB' : Color.White)
-            .fontColor(this.model.lookback === window ? Color.White : '#475467')
-            .enabled(!this.model.busy).onClick(() => this.model.refresh(window))
-        }, (window: number) => window.toString())
-      }.width('100%')
+      Text('采样范围：上一个自然月').fontSize(13).fontColor('#667085').width('100%')
       if (this.model.errorMessage !== '') {
         Text(this.model.errorMessage).fontSize(13).fontColor('#B42318').width('100%')
       }
@@ -104,11 +96,8 @@ export struct ForecastPanel {
           if (this.model.loaded) {
             Text(`计算日期 ${this.model.report.asOf} · 从下个月起预测 3 个月`).fontSize(12).fontColor('#667085').width('100%')
             if (!this.model.report.hasHistory) {
-              Text('历史不足：暂无截至今天的支出样本，以下只展示已知周期支出，不能视为完整月支出预测。')
+              Text('上个月暂无支出记录，以下只展示已知周期支出，不能视为完整月支出预测。')
                 .fontSize(14).fontColor('#B54708').padding(14).backgroundColor('#FFFAEB').borderRadius(12).width('100%')
-            } else if (this.model.report.historyDays < 30) {
-              Text(`目前仅有 ${this.model.report.historyDays} 天采样记录，日均估算可能波动较大。`)
-                .fontSize(13).fontColor('#B54708').width('100%')
             }
             ForecastComparisonChart({ months: this.model.report.months, hasHistory: this.model.report.hasHistory })
             ForEach(this.model.report.months, (month: MonthlyForecast) => {

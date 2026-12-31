@@ -7,7 +7,6 @@ export class ForecastViewModel {
   loaded: boolean = false;
   busy: boolean = false;
   stale: boolean = true;
-  lookback: number = 3;
   errorMessage: string = '';
   private service: ExpenseForecastService;
 
@@ -30,9 +29,8 @@ export class ForecastViewModel {
     }
   }
 
-  async refresh(lookback: number = this.lookback): Promise<void> {
-    await this.perform(() => this.service.forecast(lookback));
-    if (this.loaded) this.lookback = this.report.lookback;
+  async refresh(): Promise<void> {
+    await this.perform(() => this.service.forecast());
   }
 
   exclude(accountId: number, excluded: boolean): Promise<void> {
@@ -41,7 +39,7 @@ export class ForecastViewModel {
     return this.perform(async (): Promise<ForecastReport> => {
       await this.service.setExcluded(accountId, excluded);
       stored = true;
-      return this.service.forecast(this.lookback);
+      return this.service.forecast();
     }, () => stored);
   }
 }

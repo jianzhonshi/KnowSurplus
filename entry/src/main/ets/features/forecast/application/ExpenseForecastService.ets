@@ -7,10 +7,9 @@ export class ExpenseForecastService {
 
   constructor(repository: ForecastRepository) { this.repository = repository; }
 
-  async forecast(lookback: number, asOf: string = MonthlySchedule.dateKey(new Date())): Promise<ForecastReport> {
-    if (lookback !== 3 && lookback !== 6) throw new Error('历史窗口只支持 3 或 6 个月');
+  async forecast(asOf: string = MonthlySchedule.dateKey(new Date())): Promise<ForecastReport> {
     MonthlySchedule.parseDate(asOf);
-    return ForecastCalculator.calculate(await this.repository.read(), asOf, lookback);
+    return ForecastCalculator.calculate(await this.repository.read(), asOf);
   }
 
   async setExcluded(accountId: number, excluded: boolean): Promise<void> {

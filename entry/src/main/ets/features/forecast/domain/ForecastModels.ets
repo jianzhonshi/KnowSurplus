@@ -64,7 +64,6 @@ export interface MonthlyForecast {
 
 export interface ForecastReport {
   asOf: string;
-  lookback: number;
   hasHistory: boolean;
   dailyAverageMinor: number;
   historyVariableMinor: number;
@@ -83,7 +82,7 @@ export interface ForecastRepository {
 }
 
 export function emptyForecastReport(): ForecastReport {
-  return { asOf: '', lookback: 3, hasHistory: false, dailyAverageMinor: 0,
+  return { asOf: '', hasHistory: false, dailyAverageMinor: 0,
     historyVariableMinor: 0, historyDays: 0, historyStartsOn: '', historyEndsOn: '',
     samples: [], months: [], expenses: [], invalidRecords: 0 };
 }

@@ -1,38 +1,26 @@
 import { ForecastExpense, HistoricalSample } from './ForecastModels';
 import { ForecastCalendar } from './ForecastCalendar';
 
-// Use calendar days, including zero-spend days and the current month through asOf.
+// Only the previous complete calendar month supplies the daily baseline.
 export class HistoricalBaseline {
-  static samples(expenses: ForecastExpense[], asOf: string, lookback: number): HistoricalSample[] {
-    const currentPeriod = asOf.slice(0, 7);
-    const windowStart = ForecastCalendar.shiftPeriod(currentPeriod, 1 - lookback) + '-01';
-    let firstDate = '';
+  static samples(expenses: ForecastExpense[], asOf: string): HistoricalSample[] {
+    const period = ForecastCalendar.shiftPeriod(asOf.slice(0, 7), -1);
+    const startsOn = period + '-01';
+    const endsOn = period + '-' + ForecastCalendar.daysInMonth(period).toString();
+    if (!expenses.some((expense: ForecastExpense) => expense.date >= startsOn && expense.date <= endsOn)) return [];
+    const sample: HistoricalSample = {
+      period: period, startsOn: startsOn, endsOn: endsOn,
+      days: ForecastCalendar.daysInclusive(startsOn, endsOn),
+      totalMinor: 0, recurringMinor: 0, excludedMinor: 0, variableMinor: 0
+    };
     for (const expense of expenses) {
-      if (expense.date <= asOf && (firstDate === '' || expense.date < firstDate)) firstDate = expense.date;
+      if (expense.date < startsOn || expense.date > endsOn) continue;
+      sample.totalMinor += expense.amountMinor;
+      if (expense.recurring) sample.recurringMinor += expense.amountMinor;
+      else if (expense.excluded) sample.excludedMinor += expense.amountMinor;
+      else sample.variableMinor += expense.amountMinor;
     }
-    if (firstDate === '') return [];
-    const start = firstDate > windowStart ? firstDate : windowStart;
-    let period = start.slice(0, 7);
-    const result: HistoricalSample[] = [];
-    while (period <= currentPeriod) {
-      const startsOn = period === start.slice(0, 7) ? start : period + '-01';
-      const endsOn = period === currentPeriod ? asOf : period + '-' + ForecastCalendar.daysInMonth(period).toString();
-      const sample: HistoricalSample = {
-        period: period, startsOn: startsOn, endsOn: endsOn,
-        days: ForecastCalendar.daysInclusive(startsOn, endsOn),
-        totalMinor: 0, recurringMinor: 0, excludedMinor: 0, variableMinor: 0
-      };
-      for (const expense of expenses) {
-        if (expense.date < startsOn || expense.date > endsOn) continue;
-        sample.totalMinor += expense.amountMinor;
-        if (expense.recurring) sample.recurringMinor += expense.amountMinor;
-        else if (expense.excluded) sample.excludedMinor += expense.amountMinor;
-        else sample.variableMinor += expense.amountMinor;
-      }
-      result.push(sample);
-      period = ForecastCalendar.shiftPeriod(period, 1);
-    }
-    return result;
+    return [sample];
   }
 
   static days(samples: HistoricalSample[]): number {
