@@ -88,13 +88,16 @@ test('plan edits preserve generated snapshots and lifecycle cursor',async()=>{
   assert.deepEqual(store.db.prepare('SELECT amount_minor FROM recurring_bills ORDER BY period').all().map(b=>b.amount_minor),[1850,2500]);
   await assert.rejects(plans.save({...existing,startsOn:'2024-02-01'}),/起始日期/);store.db.close();
 });
-test('historical baseline excludes recurring/manual exclusions and the current partial month',()=>{
+test('daily baseline includes current days, excludes future/out-of-window expenses and weights by calendar days',()=>{
   const report=ForecastCalculator.calculate({expenses:[expense(1,'2026-09-01',10000),
     expense(2,'2026-09-02',3000,{recurring:true}),expense(3,'2026-09-03',2000,{excluded:true}),
     expense(4,'2026-11-01',9000),expense(5,'2026-12-01',99999),expense(6,'2027-01-01',99999)],
     plans:[],bills:[],invalidRecords:0},'2026-12-27',3);
-  assert.deepEqual(Array.from(report.samples,s=>s.variableMinor),[10000,0,9000]);
-  assert.equal(report.baselineMinor,6333);assert.equal(report.expenses.length,4);
+  assert.deepEqual(Array.from(report.samples,s=>s.variableMinor),[0,9000,99999]);
+  assert.equal(report.historyDays,88);assert.equal(report.historyVariableMinor,108999);
+  assert.equal(report.dailyAverageMinor,108999/88);assert.equal(report.expenses.length,2);
+  assert.equal(report.historyStartsOn,'2026-10-01');assert.equal(report.historyEndsOn,'2026-12-27');
+  assert.deepEqual(Array.from(report.months,m=>m.variableMinor),[Math.round(108999*31/88),Math.round(108999*28/88),Math.round(108999*31/88)]);
   assert.deepEqual(Array.from(report.months,m=>m.period),['2027-01','2027-02','2027-03']);
 });
 test('forecast snapshots override plan edits, skips suppress projections, no history stays explicit',()=>{
@@ -106,11 +109,11 @@ test('forecast snapshots override plan edits, skips suppress projections, no his
 test('sample exclusions persist and restore without changing ledger totals',async()=>{
   const {store,connection}=await setup();const id=await store.insert('accountTable',{accountType:0,typeText:'foods',amount_minor:5000,time:'2026-11-01'});
   const repo=new RdbForecastRepository(connection);const service=new ExpenseForecastService(repo);
-  assert.equal((await service.forecast(3,'2026-12-27')).baselineMinor,5000);
+  assert.equal((await service.forecast(3,'2026-12-27')).dailyAverageMinor,5000/57);
   await service.setExcluded(id,true);await service.setExcluded(id,true);
-  assert.equal((await new ExpenseForecastService(new RdbForecastRepository(connection)).forecast(3,'2026-12-27')).baselineMinor,0);
+  assert.equal((await new ExpenseForecastService(new RdbForecastRepository(connection)).forecast(3,'2026-12-27')).dailyAverageMinor,0);
   assert.equal((await new RdbStatisticsRepository(connection).read(2026,11)).summary.expenseMinor,5000);
-  await service.setExcluded(id,false);assert.equal((await service.forecast(3,'2026-12-27')).baselineMinor,5000);store.db.close();
+  await service.setExcluded(id,false);assert.equal((await service.forecast(3,'2026-12-27')).dailyAverageMinor,5000/57);store.db.close();
 });
 test('recurring save stays successful if only list reload fails and can recover',async()=>{
   let writes=0;const service={save:async()=>{writes++;},load:async()=>{throw new Error('read failure');}};

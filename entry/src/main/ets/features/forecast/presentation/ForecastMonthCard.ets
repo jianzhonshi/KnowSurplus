@@ -5,20 +5,25 @@ import { Money } from '../../recurring/domain/Money';
 export struct ForecastMonthCard {
   @Prop month: MonthlyForecast;
   @Prop hasHistory: boolean = false;
+  @Prop dailyAverageMinor: number = 0;
 
   build() {
     Column({ space: 10 }) {
       Row() {
-        Text(this.month.period).fontSize(18).fontWeight(FontWeight.Medium)
+        Text(`${this.month.period} · ${this.month.days} 天`).fontSize(18).fontWeight(FontWeight.Medium)
         Blank()
         Text(this.hasHistory ? '预计总支出' : '仅已知固定支出').fontSize(12).fontColor('#667085')
       }.width('100%')
       Text(`¥${Money.format(this.month.totalMinor)}`).fontSize(26).fontWeight(FontWeight.Bold).width('100%')
       Row() {
-        Text('固定支出').fontSize(14).fontColor('#475467')
+        Text('周期支出').fontSize(14).fontColor('#475467')
         Blank()
         Text(`¥${Money.format(this.month.fixedMinor)}`).fontSize(14)
       }.width('100%')
+      if (this.hasHistory) {
+        Text(`日均约 ¥${(this.dailyAverageMinor / 100).toFixed(4)} × ${this.month.days} 天 + 周期 ¥${Money.format(this.month.fixedMinor)}`)
+          .fontSize(12).fontColor('#667085').width('100%')
+      }
       Row() {
         Text('非固定支出估算').fontSize(14).fontColor('#475467')
         Blank()

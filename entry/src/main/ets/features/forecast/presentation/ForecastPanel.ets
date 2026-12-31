@@ -20,7 +20,7 @@ export struct ForecastPanel {
         Text('历史样本明细').fontSize(20).fontWeight(FontWeight.Bold).layoutWeight(1)
         Button('返回').fontSize(14).enabled(!this.model.busy).onClick(() => this.expensesVisible = false)
       }.width('100%')
-      Text('排除只影响预测，不修改原账目。周期入账已自动剔除；这里仅列出本次完整月份窗口内的支出。')
+      Text('排除只影响预测，不修改原账目。周期入账已自动剔除；这里列出本次采样日期内的支出，包含本月至今。')
         .fontSize(13).fontColor('#667085').width('100%')
       if (this.model.errorMessage !== '') {
         Text(this.model.errorMessage).fontSize(13).fontColor('#B42318')
@@ -47,20 +47,27 @@ export struct ForecastPanel {
         Button('管理样本').fontSize(12).backgroundColor('#EDF2FF').fontColor('#245BDB')
           .enabled(!this.model.busy && !this.model.stale).onClick(() => this.expensesVisible = true)
       }.width('100%')
-      Text('未来月支出 = 当月固定支出 + 历史非固定支出月均值').fontSize(13).fontColor('#475467').width('100%')
-      Text(`非固定支出基线：${this.model.report.hasHistory ? '¥' + Money.format(this.model.report.baselineMinor) + '/月' : '暂无完整月份样本'}`)
+      Text('预计月支出 = 历史日均非固定支出 × 目标月天数 + 目标月周期支出').fontSize(13).fontColor('#475467').width('100%')
+      Text(`历史日均：${this.model.report.hasHistory ? '约 ¥' + (this.model.report.dailyAverageMinor / 100).toFixed(4) + '/天' : '暂无支出样本'}`)
         .fontSize(14).width('100%')
+      if (this.model.report.hasHistory) {
+        Text(`采样 ${this.model.report.historyStartsOn} 至 ${this.model.report.historyEndsOn}，共 ${this.model.report.historyDays} 天`)
+          .fontSize(12).fontColor('#475467').width('100%')
+        Text(`日均 = 非固定支出 ¥${Money.format(this.model.report.historyVariableMinor)} ÷ ${this.model.report.historyDays} 天；按未舍入的日均计算，每月结果四舍五入到分。`)
+          .fontSize(12).fontColor('#667085').width('100%')
+      }
       ForEach(this.model.report.samples, (sample: HistoricalSample) => {
         Column({ space: 4 }) {
           Row() {
-            Text(sample.period).fontSize(13).layoutWeight(1)
+            Text(`${sample.period} · ${sample.days} 天`).fontSize(13).layoutWeight(1)
             Text(`非固定 ¥${Money.format(sample.variableMinor)}`).fontSize(13)
           }.width('100%')
+          Text(`${sample.startsOn} 至 ${sample.endsOn}`).fontSize(11).fontColor('#667085').width('100%')
           Text(`总支出 ${Money.format(sample.totalMinor)} − 周期入账 ${Money.format(sample.recurringMinor)} − 手动排除 ${Money.format(sample.excludedMinor)}`)
             .fontSize(11).fontColor('#667085').width('100%')
         }.width('100%')
       }, (sample: HistoricalSample) => sample.period)
-      Text('仅使用当前月之前的完整自然月。首笔支出所在月份之前不计入样本，之后空白月份按 0 计算。手动记下的固定费用若未关联周期账单，需要在样本中自行排除。')
+      Text('窗口包含本月至今，最早从历史首笔支出当天开始。没有消费的日期也计入天数，未来日期不参与。手动记录但未关联周期账单的固定费用，需要在样本中自行排除。')
         .fontSize(12).fontColor('#667085').lineHeight(18).width('100%')
       Text('固定支出按当前有效计划推算，考虑起止日期和短月月末；已有账单优先使用快照，已跳过的账单不再计入。')
         .fontSize(12).fontColor('#667085').lineHeight(18).width('100%')
@@ -78,7 +85,7 @@ export struct ForecastPanel {
           .enabled(!this.model.busy).onClick(() => this.model.refresh())
       }.width('100%')
       Row({ space: 8 }) {
-        Text('历史窗口').fontSize(13).fontColor('#667085')
+        Text('历史窗口（含本月）').fontSize(13).fontColor('#667085')
         ForEach([3, 6], (window: number) => {
           Button(`${window} 个月`).fontSize(13)
             .backgroundColor(this.model.lookback === window ? '#245BDB' : Color.White)
@@ -97,15 +104,16 @@ export struct ForecastPanel {
           if (this.model.loaded) {
             Text(`计算日期 ${this.model.report.asOf} · 从下个月起预测 3 个月`).fontSize(12).fontColor('#667085').width('100%')
             if (!this.model.report.hasHistory) {
-              Text('历史不足：暂无完整月份的支出样本，以下只展示已知固定支出，不能视为完整月支出预测。')
+              Text('历史不足：暂无截至今天的支出样本，以下只展示已知周期支出，不能视为完整月支出预测。')
                 .fontSize(14).fontColor('#B54708').padding(14).backgroundColor('#FFFAEB').borderRadius(12).width('100%')
-            } else if (this.model.report.samples.length < 3) {
-              Text(`目前只有 ${this.model.report.samples.length} 个完整月份样本，估算依据较少。`)
+            } else if (this.model.report.historyDays < 30) {
+              Text(`目前仅有 ${this.model.report.historyDays} 天采样记录，日均估算可能波动较大。`)
                 .fontSize(13).fontColor('#B54708').width('100%')
             }
             ForecastComparisonChart({ months: this.model.report.months, hasHistory: this.model.report.hasHistory })
             ForEach(this.model.report.months, (month: MonthlyForecast) => {
-              ForecastMonthCard({ month: month, hasHistory: this.model.report.hasHistory })
+              ForecastMonthCard({ month: month, hasHistory: this.model.report.hasHistory,
+                dailyAverageMinor: this.model.report.dailyAverageMinor })
             }, (month: MonthlyForecast) => month.period)
             this.calculationBasis()
             Text('结果随历史流水与周期计划变化，是当前条件下的估算。').fontSize(12).fontColor('#667085').width('100%')

@@ -14,4 +14,16 @@ export class ForecastCalendar {
     const parts = period.split('-');
     return MonthlySchedule.dateKey(new Date(Number(parts[0]), Number(parts[1]) - 1 + offset, 1)).slice(0, 7);
   }
+
+  static daysInMonth(period: string): number {
+    const parts = period.split('-');
+    return new Date(Number(parts[0]), Number(parts[1]), 0).getDate();
+  }
+
+  static daysInclusive(start: string, end: string): number {
+    const first = start.split('-').map((part: string) => Number(part));
+    const last = end.split('-').map((part: string) => Number(part));
+    // UTC calendar arithmetic keeps daylight-saving changes out of the divisor.
+    return (Date.UTC(last[0], last[1] - 1, last[2]) - Date.UTC(first[0], first[1] - 1, first[2])) / 86400000 + 1;
+  }
 }

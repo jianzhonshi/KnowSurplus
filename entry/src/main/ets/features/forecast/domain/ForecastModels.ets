@@ -37,6 +37,9 @@ export interface ForecastSource {
 
 export interface HistoricalSample {
   period: string;
+  startsOn: string;
+  endsOn: string;
+  days: number;
   totalMinor: number;
   recurringMinor: number;
   excludedMinor: number;
@@ -52,6 +55,7 @@ export interface FixedExpenseItem {
 
 export interface MonthlyForecast {
   period: string;
+  days: number;
   fixedMinor: number;
   variableMinor: number;
   totalMinor: number;
@@ -62,7 +66,11 @@ export interface ForecastReport {
   asOf: string;
   lookback: number;
   hasHistory: boolean;
-  baselineMinor: number;
+  dailyAverageMinor: number;
+  historyVariableMinor: number;
+  historyDays: number;
+  historyStartsOn: string;
+  historyEndsOn: string;
   samples: HistoricalSample[];
   months: MonthlyForecast[];
   expenses: ForecastExpense[];
@@ -75,6 +83,7 @@ export interface ForecastRepository {
 }
 
 export function emptyForecastReport(): ForecastReport {
-  return { asOf: '', lookback: 3, hasHistory: false, baselineMinor: 0,
+  return { asOf: '', lookback: 3, hasHistory: false, dailyAverageMinor: 0,
+    historyVariableMinor: 0, historyDays: 0, historyStartsOn: '', historyEndsOn: '',
     samples: [], months: [], expenses: [], invalidRecords: 0 };
 }
