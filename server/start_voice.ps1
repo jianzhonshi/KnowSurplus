@@ -15,11 +15,11 @@ try {
     if ($hdcCommand) { $HdcPath = $hdcCommand.Source }
   }
   if ($HdcPath -ne '' -and (Test-Path -LiteralPath $HdcPath)) {
-    $devices = @(& $HdcPath list targets) | Where-Object { $_ -and $_ -notmatch '^\[' }
-    foreach ($device in $devices) { & $HdcPath -t $device.Trim() rport tcp:8765 tcp:8765 }
-    if ($devices.Count -eq 0) { Write-Warning 'No emulator connected. Start it and run hdc rport tcp:8765 tcp:8765.' }
-  } else { Write-Warning 'HDC not found. Pass -HdcPath or configure DEVECO_SDK_HOME for automatic port forwarding.' }
-  & $voicePython -m server.app --host 127.0.0.1 --port 8765
+    & $voicePython -m server.app --host 127.0.0.1 --port 8765 --hdc-path $HdcPath
+  } else {
+    Write-Warning 'HDC not found. Pass -HdcPath or configure DEVECO_SDK_HOME for automatic port forwarding.'
+    & $voicePython -m server.app --host 127.0.0.1 --port 8765
+  }
 } finally {
   Pop-Location
 }

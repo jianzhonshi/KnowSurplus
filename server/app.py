@@ -299,18 +299,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--hdc-path', default='',
+                        help='Keep local 8765 reverse forwarding alive for connected devices')
     args = parser.parse_args()
     load_env(Path(__file__).with_name('.env'))
+    hdc_path = args.hdc_path or os.getenv('KNOWSURPLUS_HDC', '')
     config = Config.from_env()
     if args.host not in ('127.0.0.1', 'localhost', '::1') and not config.service_token:
         parser.error('Binding to a non-loopback address requires KNOWSURPLUS_TOKEN; use an HTTPS reverse proxy for remote clients.')
     server = ParseServer((args.host, args.port), config)
+    bridge = None
+    if hdc_path:
+        if args.port != 8765:
+            server.server_close()
+            parser.error('Automatic device forwarding requires --port 8765')
+        from server.device_bridge import DeviceBridge
+        bridge = DeviceBridge(hdc_path)
+        bridge.start()
     print(f'KnowSurplus listening on {args.host}:{args.port}; model={config.model}; configured={bool(config.api_key)}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if bridge is not None:
+            bridge.stop()
         server.server_close()
 
 

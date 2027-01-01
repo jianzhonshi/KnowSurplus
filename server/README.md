@@ -18,12 +18,16 @@ python -m venv server/.venv
 
 ```powershell
 & ./server/start_voice.ps1
-# 可选：传入 HDC 路径，自动为已连接设备建立 8765 反向端口
+# 建议传入 HDC 路径，持续检测设备晚连接、重启并补建 8765 反向端口
 # & ./server/start_voice.ps1 -HdcPath <SDK目录>/default/openharmony/toolchains/hdc.exe
 # 等效于：& ./server/.venv/Scripts/python.exe -m server.app --host 127.0.0.1 --port 8765
 ```
 
 若旧的 8765 服务还在运行，请先停止；使用系统 Python 启动的旧服务可能没有语音依赖。语音版仍读取 `server/.env`，不需重填 DeepSeek 密钥。模型默认位于 `server/models/faster-whisper-small`，可用 `KNOWSURPLUS_ASR_MODEL` 指定已有本地模型目录，服务运行期间不会自动下载。
+
+传入 `-HdcPath` 或通过 `DEVECO_SDK_HOME`／PATH 找到 HDC 后，服务每 3 秒检查一次已连接的 USB 真机及 TCP 模拟器，仅补建缺失的 `tcp:8765 tcp:8765 [Reverse]`，不改动 IDE 调试端口。设备可以晚于服务启动，也可断开后重连。命令行直接启动 Python 时可传 `--hdc-path <hdc.exe路径>`，或者配置 `KNOWSURPLUS_HDC`。无设备和 HDC 短暂重启不会停止服务。
+
+应用中的 `127.0.0.1` 是设备自身，必须通过 HDC 转发才能连接电脑。USB 真机也需要开启并授权设备调试；脱离电脑使用时应配置可访问的 HTTPS 服务。首页语音浮层的“设置 → 检测连接”由设备实际请求 `/health`，可区分连接失败、模型未配置和 DeepSeek 配置缺失；访问令牌仍以实际业务请求校验为准。
 
 按下文建立 HDC 8765 反向转发，在记账首页长按麦克风、口述普通话、松手结束并识别，在首页浮层直接查看识别文字与待确认账目。首次授权后需重新长按。电脑需要可用麦克风，Windows 设置需允许桌面应用使用麦克风；静音或没说话时可能没有文字。首次识别会加载模型，可等待几秒至数十秒，客户端最多等待 120 秒。
 
