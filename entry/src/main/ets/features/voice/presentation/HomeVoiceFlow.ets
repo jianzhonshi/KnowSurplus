@@ -49,4 +49,13 @@ export class HomeVoiceFlow {
     this.processing = false;
     this.visible = false;
   }
+
+  async confirm(): Promise<boolean> {
+    if (this.assistant.busy || this.processing || !this.assistant.session || this.assistant.saved) return false;
+    await this.assistant.confirm();
+    if (!this.assistant.saved) return false;
+    this.voice.discard();
+    this.close();
+    return true;
+  }
 }

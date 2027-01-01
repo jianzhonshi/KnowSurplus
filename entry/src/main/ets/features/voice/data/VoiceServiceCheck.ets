@@ -7,7 +7,7 @@ interface ServiceHealth {
   configured: boolean;
   speech?: SpeechHealth;
 }
-interface SpeechHealth { configured: boolean; }
+interface SpeechHealth { configured: boolean; warming?: boolean; }
 
 @Observed
 export class VoiceServiceCheck {
@@ -36,6 +36,7 @@ export class VoiceServiceCheck {
       const health = JSON.parse(response.result as string) as ServiceHealth;
       if (health.status !== 'ok') throw new Error('服务尚未就绪');
       if (!health.speech?.configured) throw new Error('服务已连接，但本地语音模型未配置，请运行 server 的语音初始化脚本');
+      if (health.speech.warming) { this.message = '连接正常，语音模型正在预热，稍后即可录音。'; return; }
       this.message = health.configured ? '连接正常，语音模型已就绪。可长按录音；访问令牌将在实际请求时验证。' :
         '语音服务可用，但 DeepSeek 密钥未配置，暂时不能提取账目。';
     } catch (error) { this.message = (error as Error).message || '连接检测失败'; }

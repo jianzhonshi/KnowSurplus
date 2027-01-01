@@ -58,7 +58,7 @@ export struct HomeVoicePanel {
                 onChange: (field: string, value: string) => this.model.edit(entry.id, field, value) })
             }, (entry: AssistantDraft) => entry.id)
             Button(this.model.saved ? '已入账' : '确认入账').width('100%').enabled(!this.model.busy && !this.model.saved)
-              .onClick(async () => { await this.model.confirm(); if (this.model.saved) this.onSaved(); })
+              .onClick(async () => { if (await this.flow.confirm()) this.onSaved(); })
             Button(this.model.saved ? '清除卡片，继续说话' : '放弃本批次').width('100%').enabled(!this.model.busy)
               .onClick(async () => { await this.model.discard(); this.voice.discard(); })
           } else if (!this.voice.active && !this.flow.processing && this.voice.transcript !== '') {

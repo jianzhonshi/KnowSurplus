@@ -308,6 +308,7 @@ def main():
     if args.host not in ('127.0.0.1', 'localhost', '::1') and not config.service_token:
         parser.error('Binding to a non-loopback address requires KNOWSURPLUS_TOKEN; use an HTTPS reverse proxy for remote clients.')
     server = ParseServer((args.host, args.port), config)
+    server.transcriber.start_warmup()
     bridge = None
     if hdc_path:
         if args.port != 8765:

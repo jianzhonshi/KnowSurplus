@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
+from types import SimpleNamespace
+import importlib.util
 from server.app import Config, ParseServer
 from server.speech import LocalTranscriber, MAX_AUDIO_BYTES, validate_pcm
 from server.errors import ServiceError
@@ -89,6 +91,51 @@ class SpeechTests(unittest.TestCase):
                 with self.assertRaises(ServiceError) as caught: transcriber.transcribe(b'\0' * 16000)
                 self.assertEqual(caught.exception.code, 'VOICE_BUSY')
             finally: transcriber.lock.release()
+
+    def test_fast_decode_and_simplified_normalization_before_response(self):
+        engine = LocalTranscriber()
+        engine.model = MagicMock()
+        engine.np = MagicMock()
+        engine.converter = MagicMock()
+        engine.model.transcribe.return_value = (iter([
+            SimpleNamespace(text='午飯18.5元，今天打車20元', no_speech_prob=0.1, avg_logprob=-0.2)]), None)
+        engine.converter.convert.return_value = '午饭18.5元，今天打车20元'
+        result = engine.transcribe(array.array('h', [500] * 8000).tobytes())
+        self.assertEqual(result, '午饭18.5元，今天打车20元')
+        engine.converter.convert.assert_called_once_with('午飯18.5元，今天打車20元')
+        options = engine.model.transcribe.call_args.kwargs
+        self.assertEqual(options['beam_size'], 1)
+        self.assertEqual(options['temperature'], 0)
+        self.assertTrue(options['without_timestamps'])
+        self.assertEqual(options['language'], 'zh')
+
+    @unittest.skipUnless(importlib.util.find_spec('opencc'), 'voice optional dependency not installed')
+    def test_real_converter_preserves_numbers_and_simplifies_chinese(self):
+        from opencc import OpenCC
+        text = '昨天午飯18.5元，今天打車20元，買了兩杯奶茶。'
+        self.assertEqual(OpenCC('t2s').convert(text), '昨天午饭18.5元，今天打车20元，买了两杯奶茶。')
+
+    def test_warmup_initializes_kernels_and_never_returns_fake_text(self):
+        engine = LocalTranscriber()
+        engine.model = MagicMock()
+        engine.np = MagicMock()
+        engine.converter = MagicMock()
+        engine.model.transcribe.return_value = (iter([SimpleNamespace(text='unused')]), None)
+        self.assertIsNone(engine.warmup())
+        self.assertFalse(engine.warming)
+        self.assertEqual(engine.model.transcribe.call_args.kwargs['max_new_tokens'], 1)
+        engine.converter.convert.assert_not_called()
+
+    def test_warmup_failure_resets_state_and_requests_report_loading(self):
+        engine = LocalTranscriber()
+        with patch.object(engine, '_prepare', side_effect=RuntimeError('test')):
+            with self.assertRaises(RuntimeError): engine.warmup()
+        self.assertFalse(engine.warming)
+        engine.warming = True; engine.lock.acquire()
+        try:
+            with self.assertRaises(ServiceError) as caught: engine.transcribe(b'\0' * 16000)
+            self.assertEqual(caught.exception.code, 'VOICE_WARMING')
+        finally: engine.lock.release()
 
 
 if __name__ == '__main__': unittest.main()

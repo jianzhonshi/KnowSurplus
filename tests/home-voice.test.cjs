@@ -41,3 +41,16 @@ test('pending drafts are shown without recording over them',async()=>{
 test('release before permission completes cannot start a delayed recording',async()=>{
   const f=fixture();f.flow.begin();await f.flow.release();await tick();assert.equal(f.voice.active,false);assert.equal(f.parses,0);
 });
+
+test('successful confirmation closes home overlay and clears voice text',async()=>{
+  const f=fixture();f.flow.visible=true;f.voice.transcript='午饭十八元';f.assistant.session={entries:[{}]};
+  f.assistant.confirm=async()=>{f.assistant.saved=true};
+  assert.equal(await f.flow.confirm(),true);assert.equal(f.flow.visible,false);assert.equal(f.voice.transcript,'');
+  assert.equal(await f.flow.confirm(),false);
+});
+
+test('failed confirmation preserves overlay and text for retry',async()=>{
+  const f=fixture();f.flow.visible=true;f.voice.transcript='午饭十八元';f.assistant.session={entries:[{}]};
+  f.assistant.confirm=async()=>{f.assistant.errorMessage='保存失败'};
+  assert.equal(await f.flow.confirm(),false);assert.equal(f.flow.visible,true);assert.equal(f.voice.transcript,'午饭十八元');
+});

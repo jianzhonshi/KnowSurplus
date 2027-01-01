@@ -23,7 +23,9 @@ python -m venv server/.venv
 # 等效于：& ./server/.venv/Scripts/python.exe -m server.app --host 127.0.0.1 --port 8765
 ```
 
-若旧的 8765 服务还在运行，请先停止；使用系统 Python 启动的旧服务可能没有语音依赖。语音版仍读取 `server/.env`，不需重填 DeepSeek 密钥。模型默认位于 `server/models/faster-whisper-small`，可用 `KNOWSURPLUS_ASR_MODEL` 指定已有本地模型目录，服务运行期间不会自动下载。
+若旧的 8765 服务还在运行，请先停止；使用系统 Python 启动的旧服务可能没有语音依赖。语音版仍读取 `server/.env`，不需重填 DeepSeek 密钥。初始化脚本默认下载速度优先的 `base` 模型，也可运行 `python -m server.setup_voice --model small`。默认优先使用 `server/models/faster-whisper-base`，没有 base 时兼容已有 small；`KNOWSURPLUS_ASR_MODEL` 可明确指定原有模型目录，优先于默认选择。模型运行期间不会自动下载。
+
+服务启动时自动加载模型并预热推理，录音结束后使用单路、固定温度解码，避免多路搜索及温度回退。识别文本经 OpenCC `t2s` 统一为简体中文，再发送给 AI 提取账目。更新后请重装 `requirements-voice.txt`（新增 OpenCC 依赖）。`/health` 的 `speech.warming` 表示预热尚未完成，`speech.profile` 显示 base／small／custom。base 更快，部分词可能比 small 更容易听错；金额、日期和类别始终在确认卡片中核对修改。
 
 传入 `-HdcPath` 或通过 `DEVECO_SDK_HOME`／PATH 找到 HDC 后，服务每 3 秒检查一次已连接的 USB 真机及 TCP 模拟器，仅补建缺失的 `tcp:8765 tcp:8765 [Reverse]`，不改动 IDE 调试端口。设备可以晚于服务启动，也可断开后重连。命令行直接启动 Python 时可传 `--hdc-path <hdc.exe路径>`，或者配置 `KNOWSURPLUS_HDC`。无设备和 HDC 短暂重启不会停止服务。
 
