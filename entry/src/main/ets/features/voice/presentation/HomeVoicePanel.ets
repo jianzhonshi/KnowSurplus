@@ -3,36 +3,22 @@ import { VoiceViewModel } from './VoiceViewModel';
 import { AssistantViewModel } from '../../assistant/presentation/AssistantViewModel';
 import { AssistantDraftCard } from '../../assistant/presentation/AssistantDraftCard';
 import { AssistantDraft } from '../../assistant/domain/AssistantModels';
-import { VoiceServiceCheck } from '../data/VoiceServiceCheck';
 
 @Component
 export struct HomeVoicePanel {
   @ObjectLink flow: HomeVoiceFlow;
   @ObjectLink voice: VoiceViewModel;
   @ObjectLink model: AssistantViewModel;
-  @State private settings: boolean = false;
-  @State private url: string = '';
-  @State private token: string = '';
-  @State private connectionCheck: VoiceServiceCheck = new VoiceServiceCheck();
   onSaved: () => void = () => {};
 
   build() {
     Column({ space: 8 }) {
       Row() {
         Text('语音记账').fontSize(19).fontWeight(FontWeight.Bold).layoutWeight(1)
-        Button('设置').fontSize(12).enabled(!this.voice.active && !this.flow.processing && !this.model.busy)
-          .onClick(() => { this.url = this.model.connection.serverUrl; this.token = this.model.connection.accessToken; this.settings = !this.settings; })
         Button('关闭').fontSize(12).enabled(!this.model.busy).onClick(() => this.flow.close())
       }.width('100%')
       Scroll() {
         Column({ space: 10 }) {
-          if (this.settings) {
-            TextInput({ text: this.url, placeholder: '语音与记账服务地址' }).onChange((value: string) => this.url = value)
-            TextInput({ text: this.token, placeholder: '服务访问令牌' }).type(InputType.Password).onChange((value: string) => this.token = value)
-            Button('保存连接').enabled(!this.model.busy).onClick(() => this.model.configure(this.url, this.token))
-            Button('检测连接').enabled(!this.connectionCheck.busy)
-              .onClick(() => this.connectionCheck.check({ serverUrl: this.url, accessToken: this.token }))
-          }
           if (this.voice.active) {
             Text(this.voice.phase === 'listening' ? `正在录音 ${this.voice.recordedSeconds.toFixed(1)} 秒 · 松手识别` : this.voice.message || '正在准备麦克风…')
               .fontSize(15).fontColor('#245BDB').width('100%')
@@ -50,7 +36,6 @@ export struct HomeVoicePanel {
           if (this.model.busy) { Text('正在提取金额、日期和分类…').fontColor('#245BDB') }
           if (this.model.errorMessage !== '') { Text(this.model.errorMessage).fontColor('#B42318').fontSize(13) }
           if (this.model.notice !== '') { Text(this.model.notice).fontColor('#245BDB').fontSize(13) }
-          if (this.connectionCheck.message !== '') { Text(this.connectionCheck.message).fontSize(13).fontColor('#475467') }
           if (this.model.session && (!this.model.saved || this.model.session.text === this.voice.transcript) && !this.voice.active && !this.flow.processing) {
             ForEach(this.model.session.warnings, (warning: string) => { Text(warning).fontSize(12).fontColor('#B54708') })
             ForEach(this.model.session.entries, (entry: AssistantDraft) => {
