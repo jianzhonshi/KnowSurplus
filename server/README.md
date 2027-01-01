@@ -2,7 +2,7 @@
 
 ## 模拟器语音演示
 
-已支持 Audio Kit 录音 → 电脑本地转写，不需真机或额外语音 API Key。DeepSeek 仍负责用户点击解析后的账目提取。
+已支持 Audio Kit 录音 → 电脑本地转写，不需真机或额外语音 API Key。首页松手转写成功后自动调用 DeepSeek 提取账目，确认卡片后才入账。
 
 首次在工程根目录初始化（需联网下载依赖和模型；当前开发电脑已完成）：
 
@@ -18,12 +18,14 @@ python -m venv server/.venv
 
 ```powershell
 & ./server/start_voice.ps1
+# 可选：传入 HDC 路径，自动为已连接设备建立 8765 反向端口
+# & ./server/start_voice.ps1 -HdcPath <SDK目录>/default/openharmony/toolchains/hdc.exe
 # 等效于：& ./server/.venv/Scripts/python.exe -m server.app --host 127.0.0.1 --port 8765
 ```
 
 若旧的 8765 服务还在运行，请先停止；使用系统 Python 启动的旧服务可能没有语音依赖。语音版仍读取 `server/.env`，不需重填 DeepSeek 密钥。模型默认位于 `server/models/faster-whisper-small`，可用 `KNOWSURPLUS_ASR_MODEL` 指定已有本地模型目录，服务运行期间不会自动下载。
 
-按下文建立 HDC 8765 反向转发，在记账首页长按麦克风、口述普通话、松手结束并识别，随后核对文字。首次授权后需重新长按。电脑需要可用麦克风，Windows 设置需允许桌面应用使用麦克风；静音或没说话时可能没有文字。首次识别会加载模型，可等待几秒至数十秒，客户端最多等待 120 秒。
+按下文建立 HDC 8765 反向转发，在记账首页长按麦克风、口述普通话、松手结束并识别，在首页浮层直接查看识别文字与待确认账目。首次授权后需重新长按。电脑需要可用麦克风，Windows 设置需允许桌面应用使用麦克风；静音或没说话时可能没有文字。首次识别会加载模型，可等待几秒至数十秒，客户端最多等待 120 秒。
 
 `GET /health` 的 `speech` 独立报告语音模型状态，不代表 DeepSeek 余额充足。语音转写无需等待 DeepSeek 额度恢复；后续解析入账仍需额度。详见[本地语音验收](../docs/validation-local-voice.md)。
 
@@ -55,7 +57,7 @@ python -m server.app --host 127.0.0.1 --port 8765
 hdc -t 127.0.0.1:5555 rport tcp:8765 tcp:8765
 ```
 
-如果设备地址不同，先用 `hdc list targets -v` 查看。轻点首页麦克风，在核对页打开“连接设置”，服务地址填 `http://127.0.0.1:8765`。此地址通过反向端口连接电脑上的服务，不是直接寻找手机上的 Python 进程。SDK 或模拟器不支持反向端口时，使用部署后的 HTTPS 服务地址。
+如果设备地址不同，先用 `hdc list targets -v` 查看。长按首页麦克风打开首页浮层后，点击“设置”，服务地址填 `http://127.0.0.1:8765`。此地址通过反向端口连接电脑上的服务，不是直接寻找手机上的 Python 进程。SDK 或模拟器不支持反向端口时，使用部署后的 HTTPS 服务地址。
 
 远程部署应置于 HTTPS 反向代理之后，并配置 `KNOWSURPLUS_TOKEN`，客户端填写相同的“服务访问令牌”。这是访问本项目服务的令牌，不是 DeepSeek 模型密钥。服务默认只监听本机；绑定其他网卡时未配置令牌会拒绝启动。客户端只接受远程 HTTPS，HTTP 仅允许回环地址用于联调。客户端连接配置保存在本地应用数据库，勿将数据库中的访问令牌作为模型密钥使用。
 

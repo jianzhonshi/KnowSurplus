@@ -19,9 +19,15 @@ export class LocalVoiceGateway implements VoiceTranscriber {
     try {
       const headers: Record<string, string> = { 'Content-Type': 'audio/pcm' };
       if (this.connection.accessToken !== '') headers.Authorization = `Bearer ${this.connection.accessToken}`;
-      const response = await request.request(this.connection.serverUrl + '/v1/voice/transcribe', {
-        method: http.RequestMethod.POST, header: headers, extraData: pcm, usingCache: false,
-        connectTimeout: 10000, readTimeout: 120000, expectDataType: http.HttpDataType.STRING });
+      let response: http.HttpResponse;
+      try {
+        response = await request.request(this.connection.serverUrl + '/v1/voice/transcribe', {
+          method: http.RequestMethod.POST, header: headers, extraData: pcm, usingCache: false,
+          connectTimeout: 10000, readTimeout: 120000, expectDataType: http.HttpDataType.STRING });
+      } catch (error) {
+        if (this.cancelled) throw new Error('本次转写已取消');
+        throw new Error('无法连接电脑语音服务或等待超时。请启动 server/start_voice.ps1，检查服务地址及 HDC 8765 反向端口后重新录音。');
+      }
       if (this.cancelled) throw new Error('本次转写已取消');
       const body = response.result as string;
       if (typeof body !== 'string' || body.length > 16384) throw new Error('语音服务响应格式无效');

@@ -4,9 +4,9 @@ import { VoiceViewModel } from './VoiceViewModel';
 export struct HomeVoiceButton {
   @ObjectLink voice: VoiceViewModel;
   @Prop locked: boolean = false;
-  onReview: () => void = () => {};
+  onBegin: () => void = () => {};
+  onRelease: () => void = () => {};
   aboutToDisappear(): void { this.voice.cancelHold(); }
-  private release(): void { if (this.voice.releaseHold()) this.onReview(); }
   build() {
     Column({ space: 4 }) {
       Button({ type: ButtonType.Circle }) {
@@ -14,15 +14,14 @@ export struct HomeVoiceButton {
       }.width(48).height(48)
         .backgroundColor(this.voice.phase === 'listening' ? '#D04A35' : '#245BDB')
         .enabled(!this.locked)
-        .accessibilityText('语音记账，长按录音，松手识别；轻点打开文字核对')
-        .onClick(() => { if (!this.voice.active) this.onReview(); })
+        .accessibilityText('语音记账，按住说话，松手自动识别和解析')
         .onTouch((event: TouchEvent) => {
-          if (event.type === TouchType.Up) this.release();
+          if (event.type === TouchType.Up) this.onRelease();
           if (event.type === TouchType.Cancel) this.voice.cancelHold();
         })
-        .gesture(LongPressGesture({ repeat: false, duration: 300 })
-          .onAction(() => { if (this.voice.transcript.trim() !== '') this.onReview(); else this.voice.beginHold(); })
-          .onActionEnd(() => this.release())
+        .gesture(LongPressGesture({ repeat: false, duration: 200 })
+          .onAction(() => this.onBegin())
+          .onActionEnd(() => this.onRelease())
           .onActionCancel(() => this.voice.cancelHold()))
       Text(this.voice.phase === 'listening' ? `${this.voice.recordedSeconds.toFixed(1)}s · 松手识别` :
         this.voice.phase === 'preparing' || this.voice.phase === 'permission' ? '正在准备…' :

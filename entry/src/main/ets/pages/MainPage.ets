@@ -1,9 +1,10 @@
 import { Money } from '../common/utils/Money';
 import { createVoiceViewModel } from '../features/voice/VoiceModule';
 import { VoiceViewModel } from '../features/voice/presentation/VoiceViewModel';
-import { AssistantPanel } from '../features/assistant/presentation/AssistantPanel';
 import { AnalysisPanel } from '../features/analysis/presentation/AnalysisPanel';
 import { HomeVoiceButton } from '../features/voice/presentation/HomeVoiceButton';
+import { HomeVoiceFlow } from '../features/voice/presentation/HomeVoiceFlow';
+import { HomeVoicePanel } from '../features/voice/presentation/HomeVoicePanel';
 import { createAnalysisViewModel } from '../features/analysis/AnalysisModule';
 import { AnalysisViewModel } from '../features/analysis/presentation/AnalysisViewModel';
 import { createAssistantViewModel } from '../features/assistant/AssistantModule';
@@ -27,9 +28,9 @@ struct MainPage {
   @State private accounts: AccountData[] = [];
   @State private assistant: AssistantViewModel = createAssistantViewModel();
   @State private voice: VoiceViewModel = createVoiceViewModel();
+  @State private homeVoice: HomeVoiceFlow = new HomeVoiceFlow(this.voice, this.assistant);
   @State private analysis: AnalysisViewModel = createAnalysisViewModel();
   @State private sheetVisible: boolean = false;
-  @State private sheetKind: number = 0;
   @State private searchText: string = '';
   @State private isEdit: boolean = false;
   @State private isInsert: boolean = true;
@@ -55,9 +56,12 @@ struct MainPage {
   });
 
   aboutToAppear(): void {
+    this.assistant.restore();
     this.loadAccounts();
     this.statistics.refresh();
   }
+
+  aboutToDisappear(): void { this.homeVoice.close(); }
 
   private loadAccounts(): void {
     const revision = ++this.listRevision;
@@ -181,8 +185,7 @@ struct MainPage {
 
   @Builder
   private assistantSheet() {
-    if (this.sheetKind === 0) { AssistantPanel({ model: this.assistant, voice: this.voice }) }
-    else { AnalysisPanel({ model: this.analysis }) }
+    AnalysisPanel({ model: this.analysis })
   }
 
   @Builder
@@ -254,8 +257,13 @@ struct MainPage {
             }.width('100%').layoutWeight(1).alignItems(VerticalAlign.Top)
             .padding({ left: 12, right: 12 })
           }.width('100%').height('100%')
+          if (this.homeVoice.visible) {
+            HomeVoicePanel({ flow: this.homeVoice, voice: this.voice, model: this.assistant,
+              onSaved: () => { this.loadAccounts(); this.statistics.refresh(); } })
+              .width('94%').height('56%').position({ x: '3%', y: '20%' })
+          }
           HomeVoiceButton({ voice: this.voice, locked: this.isEdit || this.saving || this.deleting || this.assistant.busy,
-            onReview: () => { this.sheetKind = 0; this.sheetVisible = true; } })
+            onBegin: () => this.homeVoice.begin(), onRelease: () => this.homeVoice.release() })
             .position({ x: '80%', y: '78%' })
           Button() { Image($rawfile(this.isEdit ? 'delete.png' : 'add.png')).width(48).height(48) }
             .width(48).height(48).backgroundColor(this.isEdit ? '#D04A35' : '#245BDB')
@@ -266,7 +274,7 @@ struct MainPage {
       TabContent() {
         if (this.currentIndex === 1) {
           Column() {
-            Button('AI 消费分析').fontSize(13).margin(8).onClick(() => { this.sheetKind = 1; this.sheetVisible = true; })
+            Button('AI 消费分析').fontSize(13).margin(8).onClick(() => this.sheetVisible = true)
             Column() {
               LedgerStatisticsPanel({ model: this.statistics, onPickMonth: () => this.pickMonth() })
             }.width('100%').layoutWeight(1)
@@ -281,9 +289,9 @@ struct MainPage {
     .padding({ bottom: 28 }).divider({ strokeWidth: 0.5, color: '#0D182431' })
     .bindSheet($$this.sheetVisible, this.assistantSheet, { height: SheetSize.LARGE, showClose: true,
       onWillDismiss: (action: DismissSheetAction) => { if (!this.assistant.busy) action.dismiss(); },
-      onDisappear: () => { this.voice.cancel('已关闭文字核对。'); this.loadAccounts(); this.statistics.refresh(); } })
+      onDisappear: () => { this.loadAccounts(); this.statistics.refresh(); } })
     .onChange((index: number) => {
-      this.voice.cancelHold();
+      this.homeVoice.close();
       this.currentIndex = index;
       if (index === 0 || index === 1) {
         this.searchText = '';

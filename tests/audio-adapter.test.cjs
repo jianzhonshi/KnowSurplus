@@ -64,3 +64,9 @@ test('cancelled gateway destroys once and ignores a late successful response', a
   await assert.rejects(pending, /取消/); assert.equal(f.destroyed, 1);
   await assert.rejects(f.gateway.transcribe(new ArrayBuffer(16000)), /取消/); assert.equal(f.requests, 1);
 });
+
+test('unreachable voice service explains startup and reverse-port requirements', async () => {
+  const f = gatewayFixture(() => { throw new Error('network error'); });
+  await assert.rejects(f.gateway.transcribe(new ArrayBuffer(16000)), /start_voice.ps1.*HDC/);
+  assert.equal(f.destroyed, 1);
+});

@@ -18,6 +18,13 @@ export class VoiceViewModel implements VoiceCancellation {
   private lastFinal: string = '';
   private interimSinceFinal: boolean = false;
   private held: boolean = false;
+  private successful: boolean = false;
+  private settled: Array<(text: string) => void> = [];
+
+  waitForResult(): Promise<string> {
+    if (!this.active) return Promise.resolve(this.successful ? this.transcript.trim() : '');
+    return new Promise<string>((resolve) => this.settled.push(resolve));
+  }
 
   constructor(platform: VoicePlatform, clock: VoiceClock) {
     this.platform = platform;
@@ -52,6 +59,7 @@ export class VoiceViewModel implements VoiceCancellation {
   async start(): Promise<void> {
     if (this.active || this.transcript.trim() !== '') return;
     this.message = '';
+    this.successful = false;
     this.recordedSeconds = 0;
     this.inputLevel = 0;
     if (!this.platform.supported()) {
@@ -102,7 +110,8 @@ export class VoiceViewModel implements VoiceCancellation {
         },
         onComplete: (sessionId: string) => {
           if (!this.current(revision, sessionId)) return;
-          this.message = this.transcript.trim() === '' ? '没有识别到文字，请重试或直接输入。' : '识别结束，请核对文字后加入输入框。';
+          this.successful = true;
+          this.message = this.transcript.trim() === '' ? '没有识别到文字，请重新按住麦克风说话。' : '语音识别完成。';
           this.close();
         },
         onError: (sessionId: string, code: number, message?: string) => {
@@ -135,8 +144,8 @@ export class VoiceViewModel implements VoiceCancellation {
   cancel(message: string = '已取消本次语音录入。'): void {
     this.held = false;
     if (!this.active) return;
-    this.close();
     this.transcript = '';
+    this.close();
     this.message = message;
   }
 
@@ -185,6 +194,9 @@ export class VoiceViewModel implements VoiceCancellation {
       try { engine.cancel(id); } catch (error) { /* May already be complete. */ }
       this.shutdown(engine);
     }
+    const waiting = this.settled;
+    this.settled = [];
+    waiting.forEach((resolve: (text: string) => void) => resolve(this.successful ? this.transcript.trim() : ''));
   }
 
   private shutdown(engine: VoiceEngine): void {
